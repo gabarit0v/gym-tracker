@@ -103,8 +103,11 @@ export function deload(last: WorkSet[], cfg: ProgressionConfig, pct = 0.1): Sugg
 /** Full suggestion for the next session from the history of an exercise (oldest -> newest). */
 export function suggestNext(history: WorkSet[][], cfg: ProgressionConfig): Suggestion {
   const last = history[history.length - 1] ?? []
-  if (last.filter((s) => s.reps > 0).length && isStalled(history)) return deload(last, cfg)
-  return doubleProgression(last, cfg)
+  const plain = doubleProgression(last, cfg)
+  // Hitting the top of the range is progress by definition (also after the range was changed),
+  // so deload is only for sessions that did not get there.
+  if (plain.kind !== 'add-weight' && last.filter((s) => s.reps > 0).length && isStalled(history)) return deload(last, cfg)
+  return plain
 }
 
 export const bestE1RM = (sets: WorkSet[]) => Math.max(0, ...sets.map((s) => epley1RM(s.weight, s.reps)))

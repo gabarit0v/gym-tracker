@@ -46,6 +46,12 @@ describe('deload', () => {
   it('suggests -10% rounded down to the step', () => {
     expect(deload([s(62.5, 10)], cfg).sets[0].weight).toBe(55)
   })
+  it('no deload when the new rep range is already beaten', () => {
+    const h = [[s(75, 10), s(75, 9), s(75, 9)], [s(75, 9), s(75, 9), s(75, 9)], [s(75, 10), s(75, 9), s(75, 9)], [s(75, 10), s(75, 9), s(75, 9)]]
+    const r = suggestNext(h, { sets: 3, repMin: 5, repMax: 7, weightStep: 2.5 })
+    expect(r.kind).toBe('add-weight')
+    expect(r.sets[0]).toEqual(s(77.5, 5))
+  })
   it('suggestNext picks deload when stalled', () => {
     expect(suggestNext(stuck, cfg).kind).toBe('deload')
   })

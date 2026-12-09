@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import { parseCSV } from '../src/lib/csv'
 import { buildBodyImport, buildImport, detectPreset } from '../src/lib/importer'
 import { guessExercise } from '../src/lib/exerciseGuess'
+import { PROGRAMS, EXERCISE_NOTES, EXTRA_EXERCISES } from './myPrograms'
 
 it('makes backup', () => {
   const rows = parseCSV(fs.readFileSync(process.env.HEVY_WORKOUTS!, 'utf8'))
@@ -14,7 +15,26 @@ it('makes backup', () => {
     const reps = prev.sessions.flatMap((s) => s.exercises.filter((e) => e.name === name).map((e) => e.sets.filter((x) => x.type !== 'warmup').map((x) => x.reps)))
     return { id: i + 1, ...guessExercise(name, reps) }
   })
+  for (const name of EXTRA_EXERCISES) exercises.push({ id: exercises.length + 1, ...guessExercise(name, [[12]]) })
+  for (const e of exercises) if (EXERCISE_NOTES[e.name]) e.notes = EXERCISE_NOTES[e.name]
   const byName = new Map(exercises.map((e) => [e.name, e]))
+  const programs = PROGRAMS.map((p, i) => ({
+    id: i + 1,
+    name: p.name,
+    order: i,
+    inRotation: true,
+    days: [
+      {
+        id: `d${i + 1}`,
+        name: p.name,
+        exercises: p.items.map(([name, sets, repMin, repMax, superset], k) => {
+          const ex = byName.get(name)
+          if (!ex) throw new Error(`exercise not found: ${name}`)
+          return { uid: `p${i + 1}e${k + 1}`, exerciseId: ex.id, sets, repMin, repMax, ...(superset ? { superset } : {}) }
+        }),
+      },
+    ],
+  }))
   const sessions = prev.sessions.map((s, i) => ({
     ...s,
     id: i + 1,
@@ -24,7 +44,7 @@ it('makes backup', () => {
     }),
   }))
   const body = process.env.HEVY_BODY ? buildBodyImport(parseCSV(fs.readFileSync(process.env.HEVY_BODY, 'utf8'))).map((b, i) => ({ id: i + 1, ...b })) : []
-  const out = { app: 'gym-tracker', version: 1, exportedAt: new Date().toISOString(), exercises, programs: [], sessions, body }
+  const out = { app: 'gym-tracker', version: 1, exportedAt: new Date().toISOString(), exercises, programs, sessions, body }
   fs.writeFileSync(process.env.OUT!, JSON.stringify(out))
   const warm = sessions.flatMap((s) => s.exercises.flatMap((e) => e.sets)).filter((x) => x.type === 'warmup').length
   console.log(`sessions ${sessions.length}, exercises ${exercises.length}, body ${body.length}, warmups ${warm}, skipped ${prev.skippedRows}`)
