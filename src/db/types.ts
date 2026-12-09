@@ -1,0 +1,159 @@
+export type MuscleGroup =
+  | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'forearms'
+  | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'other'
+
+export type Equipment = 'barbell' | 'dumbbell' | 'machine' | 'cable' | 'bodyweight'
+
+export type SetType = 'normal' | 'warmup' | 'drop'
+
+export interface Exercise {
+  id?: number
+  name: string
+  muscle: MuscleGroup
+  equipment: Equipment
+  notes: string
+  restSec: number
+  sets: number
+  repMin: number
+  repMax: number
+  weightStep: number
+  isDemo?: boolean
+}
+
+export interface ProgramExercise {
+  uid: string
+  exerciseId: number
+  sets?: number
+  repMin?: number
+  repMax?: number
+  restSec?: number
+  /** Exercises sharing the same letter are performed as a superset */
+  superset?: string
+  /** Each working set is followed by a drop set */
+  dropset?: boolean
+}
+
+export interface ProgramDay {
+  id: string
+  name: string
+  exercises: ProgramExercise[]
+}
+
+export interface Program {
+  id?: number
+  name: string
+  order: number
+  days: ProgramDay[]
+  inRotation: boolean
+  isDemo?: boolean
+}
+
+export interface SetEntry {
+  weight: number
+  reps: number
+  rpe?: number | null
+  type: SetType
+  done: boolean
+}
+
+export interface SessionExercise {
+  uid: string
+  exerciseId: number
+  repMin: number
+  repMax: number
+  restSec: number
+  superset?: string
+  dropset?: boolean
+  /** Text hint from progression logic, shown during the workout */
+  hint?: string
+  sets: SetEntry[]
+}
+
+export interface Session {
+  id?: number
+  status: 'active' | 'done'
+  startedAt: number
+  finishedAt?: number
+  programId?: number
+  dayId?: string
+  programName?: string
+  dayName?: string
+  exercises: SessionExercise[]
+  notes: string
+  timerOff?: boolean
+  isDemo?: boolean
+}
+
+export interface BodyEntry {
+  id?: number
+  date: string // YYYY-MM-DD
+  weight?: number
+  waist?: number
+  chest?: number
+  arm?: number
+  thigh?: number
+  hips?: number
+  neck?: number
+  isDemo?: boolean
+}
+
+export const BODY_FIELDS = ['weight', 'waist', 'chest', 'arm', 'thigh', 'hips', 'neck'] as const
+export type BodyField = (typeof BODY_FIELDS)[number]
+
+export const BODY_LABELS: Record<BodyField, string> = {
+  weight: 'Вес, кг',
+  waist: 'Талия, см',
+  chest: 'Грудь, см',
+  arm: 'Бицепс, см',
+  thigh: 'Бедро, см',
+  hips: 'Ягодицы, см',
+  neck: 'Шея, см',
+}
+
+export const MUSCLE_LABELS: Record<MuscleGroup, string> = {
+  chest: 'Грудь',
+  back: 'Спина',
+  shoulders: 'Плечи',
+  biceps: 'Бицепс',
+  triceps: 'Трицепс',
+  forearms: 'Предплечья',
+  quads: 'Квадрицепс',
+  hamstrings: 'Бицепс бедра',
+  glutes: 'Ягодицы',
+  calves: 'Икры',
+  abs: 'Пресс',
+  other: 'Другое',
+}
+
+export const EQUIPMENT_LABELS: Record<Equipment, string> = {
+  barbell: 'Штанга',
+  dumbbell: 'Гантели',
+  machine: 'Тренажёр',
+  cable: 'Блок',
+  bodyweight: 'Свой вес',
+}
+
+export interface AiSettings {
+  provider: 'gemini' | 'openrouter'
+  apiKey: string
+  model: string
+}
+
+export interface Settings {
+  restTimerEnabled: boolean
+  timerSound: boolean
+  barWeight: number
+  plates: number[]
+  prefill: 'suggested' | 'last'
+  lastBackupAt?: number
+  ai: AiSettings
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  restTimerEnabled: true,
+  timerSound: true,
+  barWeight: 20,
+  plates: [25, 20, 15, 10, 5, 2.5, 1.25],
+  prefill: 'suggested',
+  ai: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite' },
+}
