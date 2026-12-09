@@ -39,6 +39,9 @@ export async function exportJSON() {
 }
 
 export async function importJSON(text: string) {
+  if (!text.replace(/^\uFEFF/, '').trimStart().startsWith('{')) {
+    throw new Error('Выбран не тот файл. Нужен бэкап приложения (.json). Если это CSV из Hevy, его загружают через «Импорт из Hevy / CSV».')
+  }
   const data = JSON.parse(text)
   if (data?.app !== 'gym-tracker' || !Array.isArray(data.sessions)) throw new Error('Это не бэкап этого приложения')
   const current = await getSettings()
