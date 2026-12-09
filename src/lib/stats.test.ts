@@ -35,3 +35,24 @@ describe('rotation', () => {
     expect(nextInRotation(programs, [sess(1, 1, [], { programId: 2, dayId: 'b1' })])?.dayId).toBe('a1')
   })
 })
+
+import { pctChange, periodTotals, tonnageBuckets } from './stats'
+
+describe('periods', () => {
+  const day = 86400000
+  const mk = (id: number, d: number, w: number): Session => sess(id, d, [set(w, 10)])
+  const all = [mk(1, 1, 50), mk(2, 8, 50), mk(3, 20, 60), mk(4, 25, 60)]
+  it('splits totals by period', () => {
+    expect(periodTotals(all, 0, 10 * day).count).toBe(2)
+    expect(periodTotals(all, 10 * day, 30 * day)).toMatchObject({ count: 2, volume: 1200 })
+  })
+  it('percent change', () => {
+    expect(pctChange(1200, 1000)).toBe(20)
+    expect(pctChange(5, 0)).toBeNull()
+  })
+  it('buckets tonnage by month without gaps', () => {
+    const b = tonnageBuckets(all, new Map(), 0, 100 * day, 'month')
+    expect(b.length).toBeGreaterThanOrEqual(3)
+    expect(b.reduce((a, x) => a + x.total, 0)).toBe(2200)
+  })
+})

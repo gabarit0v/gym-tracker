@@ -134,3 +134,59 @@ export function personalRecords(sessions: Session[]): PR[] {
   }
   return prs.reverse()
 }
+
+export interface PeriodTotals {
+  count: number
+  volume: number
+  sets: number
+  avgMs: number
+}
+
+/** Totals of finished sessions that started in [from, to). */
+export function periodTotals(sessions: Session[], from: number, to: number): PeriodTotals {
+  const list = sessions.filter((s) => s.status === 'done' && s.startedAt >= from && s.startedAt < to)
+  const timed = list.filter((s) => s.finishedAt)
+  return {
+    count: list.length,
+    volume: list.reduce((a, s) => a + sessionVolume(s), 0),
+    sets: list.reduce((a, s) => a + sessionSetCount(s), 0),
+    avgMs: timed.length ? timed.reduce((a, s) => a + (s.finishedAt! - s.startedAt), 0) / timed.length : 0,
+  }
+}
+
+/** Percent change vs the previous period, null when there is nothing to compare with. */
+export const pctChange = (cur: number, prev: number): number | null => (prev > 0 ? Math.round(((cur - prev) / prev) * 100) : null)
+
+export interface Bucket {
+  week: number // bucket start (kept under this key for the chart)
+  total: number
+  byMuscle: Partial<Record<MuscleGroup, number>>
+}
+
+/** Tonnage per week or per calendar month between from and to. */
+export function tonnageBuckets(sessions: Session[], exercises: Map<number, Exercise>, from: number, to: number, unit: 'week' | 'month'): Bucket[] {
+  const start = (ts: number) => {
+    if (unit === 'week') return weekStart(ts)
+    const d = new Date(ts)
+    return new Date(d.getFullYear(), d.getMonth(), 1).getTime()
+  }
+  const buckets = new Map<number, Bucket>()
+  // walk from `from` to `to` in 3-day steps so no bucket is skipped
+  for (let t = from; t < to + 3 * 86400000; t += 3 * 86400000) {
+    const k = start(Math.min(t, to))
+    if (!buckets.has(k)) buckets.set(k, { week: k, total: 0, byMuscle: {} })
+  }
+  for (const s of sessions) {
+    if (s.status !== 'done' || s.startedAt < from || s.startedAt >= to) continue
+    const b = buckets.get(start(s.startedAt))
+    if (!b) continue
+    for (const e of s.exercises) {
+      const v = e.sets.reduce((a, st) => a + setVolume(st), 0)
+      if (!v) continue
+      const m = exercises.get(e.exerciseId)?.muscle ?? 'other'
+      b.total += v
+      b.byMuscle[m] = (b.byMuscle[m] ?? 0) + v
+    }
+  }
+  return [...buckets.values()].sort((a, b) => a.week - b.week)
+}

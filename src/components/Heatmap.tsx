@@ -11,7 +11,7 @@ export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks
   // newest weeks are on the right: start scrolled to the end
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
-  }, [])
+  }, [weeks])
   const first = weekStart(Date.now()) - (weeks - 1) * 7 * DAY
   const cols: { date: Date; key: string }[][] = []
   for (let w = 0; w < weeks; w++) {
