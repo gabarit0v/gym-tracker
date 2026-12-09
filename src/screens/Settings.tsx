@@ -58,7 +58,7 @@ export function SettingsScreen() {
           <Button variant="primary" className="w-full" onClick={exportJSON}>Скачать бэкап (JSON)</Button>
           <label className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-card2 active:bg-line">
             Восстановить из бэкапа
-            <input type="file" accept=".json,application/json" className="hidden" onChange={(e) => restore(e.target.files?.[0])} />
+            <input type="file" className="hidden" onChange={(e) => restore(e.target.files?.[0])} />
           </label>
           <Button className="w-full" onClick={exportCSV}>Экспорт подходов (CSV)</Button>
           <Button className="w-full" onClick={() => go('/import')}>Импорт из Hevy / CSV</Button>

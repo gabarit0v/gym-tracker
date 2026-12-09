@@ -41,7 +41,7 @@ export function ImportScreen() {
         </Card>
         <label className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent font-semibold text-black">
           Выбрать CSV-файл
-          <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
+          <input type="file" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
         </label>
         {rows && isBody && (
           <Card className="space-y-2">
