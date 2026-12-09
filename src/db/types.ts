@@ -66,6 +66,8 @@ export interface SessionExercise {
   dropset?: boolean
   /** Text hint from progression logic, shown during the workout */
   hint?: string
+  /** Working sets from the previous session, for the "last time" column */
+  prev?: { weight: number; reps: number }[]
   sets: SetEntry[]
 }
 

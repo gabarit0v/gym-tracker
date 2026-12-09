@@ -52,6 +52,7 @@ export async function buildSessionExercise(ex: Exercise, pe?: Partial<ProgramExe
     superset: pe?.superset || undefined,
     dropset: pe?.dropset,
     hint: sug.hint,
+    prev: last,
     sets,
   }
 }
