@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { addTime, alarm, getTimer, stopTimer, subscribe, type TimerState } from '../lib/timer'
 import { useSettings } from '../db/settings'
+import { go } from '../router'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
@@ -31,7 +32,7 @@ export function RestTimer() {
         <div className="h-1 bg-accent transition-all" style={{ width: `${pct}%` }} />
         <div className="flex items-center gap-2 p-2">
           <span className="w-20 text-center font-mono text-2xl font-bold tabular-nums">{mmss(left)}</span>
-          <span className="flex-1 text-sm text-muted">Отдых</span>
+          <button className="h-11 flex-1 text-left text-sm text-muted" onClick={() => go('/workout')}>Отдых</button>
           <button className="h-11 rounded-lg bg-card px-3" onClick={() => addTime(-15)}>−15</button>
           <button className="h-11 rounded-lg bg-card px-3" onClick={() => addTime(15)}>+15</button>
           <button className="h-11 rounded-lg bg-card px-3" onClick={stopTimer}>Стоп</button>

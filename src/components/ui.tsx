@@ -38,7 +38,7 @@ export function Header({ title, backBtn, right }: { title: string; backBtn?: boo
 }
 
 export function Page({ children }: { children: ReactNode }) {
-  return <div className="mx-auto max-w-xl space-y-3 px-3 pb-28 pt-2">{children}</div>
+  return <div className="mx-auto max-w-xl space-y-3 px-3 pb-44 pt-2">{children}</div>
 }
 
 /**

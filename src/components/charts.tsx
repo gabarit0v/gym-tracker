@@ -18,7 +18,7 @@ export function LineSeries({ data, dataKey, unit = '', color = SERIES[0], height
         <XAxis dataKey="date" tickFormatter={fmtShort} tick={AXIS} stroke="#2a2f38" minTickGap={24} />
         <YAxis tick={AXIS} stroke="#2a2f38" domain={['auto', 'auto']} width={48} />
         <Tooltip {...TOOLTIP} labelFormatter={(v) => fmtShort(Number(v))} formatter={(v) => [`${v}${unit}`, '']} />
-        <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} dot={{ r: 4, fill: color, stroke: '#15181d', strokeWidth: 2 }} activeDot={{ r: 6 }} connectNulls />
+        <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} dot={{ r: 4, fill: color, stroke: '#15181d', strokeWidth: 2 }} activeDot={{ r: 6 }} connectNulls isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
   )
@@ -34,7 +34,7 @@ export function StackedBars({ data, keys, labels, height = 240 }: { data: Record
         <Tooltip {...TOOLTIP} cursor={{ fill: '#ffffff10' }} labelFormatter={(v) => `Неделя с ${fmtShort(Number(v))}`} formatter={(v, n) => [`${Math.round(Number(v))} кг`, labels[String(n)] ?? n]} />
         <Legend formatter={(v) => <span style={{ color: '#9aa3b2', fontSize: 12 }}>{labels[v] ?? v}</span>} />
         {keys.map((k, i) => (
-          <Bar key={k} dataKey={k} stackId="a" fill={k === 'rest' ? OTHER : SERIES[i % SERIES.length]} stroke="#15181d" strokeWidth={1} radius={i === keys.length - 1 ? [4, 4, 0, 0] : 0} />
+          <Bar key={k} dataKey={k} stackId="a" fill={k === 'rest' ? OTHER : SERIES[i % SERIES.length]} stroke="#15181d" strokeWidth={1} radius={i === keys.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
         ))}
       </BarChart>
     </ResponsiveContainer>

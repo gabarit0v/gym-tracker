@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dayKey, DAY, weekStart } from '../lib/dates'
 
 const LEVELS = ['#1d2128', '#1e4a7a', '#2a6cb5', '#338ced', '#7cb6f5']
@@ -7,6 +7,11 @@ const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'и�
 /** GitHub-style calendar: columns are weeks (Mon..Sun), last `weeks` weeks. */
 export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks?: number }) {
   const [sel, setSel] = useState<string | null>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  // newest weeks are on the right: start scrolled to the end
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
+  }, [])
   const first = weekStart(Date.now()) - (weeks - 1) * 7 * DAY
   const cols: { date: Date; key: string }[][] = []
   for (let w = 0; w < weeks; w++) {
@@ -22,7 +27,7 @@ export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks
   const gap = 3
   return (
     <div>
-      <div className="overflow-x-auto">
+      <div ref={scroller} className="overflow-x-auto">
         <svg width={weeks * (cell + gap) + 20} height={7 * (cell + gap) + 18} className="block">
           {cols.map((col, w) =>
             col[0].date.getDate() <= 7 ? (
