@@ -1,0 +1,28 @@
+export const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** Local date as YYYY-MM-DD */
+export const dayKey = (ts: number | Date) => {
+  const d = new Date(ts)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+}
+
+/** Monday 00:00 of the week containing ts (local time) */
+export const weekStart = (ts: number) => {
+  const d = new Date(ts)
+  d.setHours(0, 0, 0, 0)
+  const dow = (d.getDay() + 6) % 7
+  d.setDate(d.getDate() - dow)
+  return d.getTime()
+}
+
+export const fmtDate = (ts: number) =>
+  new Date(ts).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
+
+export const fmtShort = (ts: number) => new Date(ts).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+
+export const fmtDuration = (ms: number) => {
+  const m = Math.round(ms / 60000)
+  return m >= 60 ? `${Math.floor(m / 60)} ч ${m % 60} мин` : `${m} мин`
+}
+
+export const DAY = 86400000
