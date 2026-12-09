@@ -1,10 +1,11 @@
 import { db } from './db'
 import { getSettings, updateSettings } from './settings'
-import type { Session } from './types'
+import type { BodyEntry, Session } from './types'
 import type { ImportPreview } from '../lib/importer'
 import { toCSV } from '../lib/csv'
 import { dayKey } from '../lib/dates'
 import { MUSCLE_LABELS } from './types'
+import { guessExercise } from '../lib/exerciseGuess'
 
 export const BACKUP_VERSION = 1
 
@@ -75,9 +76,15 @@ export async function saveImport(preview: ImportPreview): Promise<number> {
   return db.transaction('rw', [db.exercises, db.sessions], async () => {
     const all = await db.exercises.toArray()
     const byName = new Map(all.map((e) => [e.name.toLowerCase(), e.id!]))
+    const cards = new Map(all.map((e) => [e.id!, e]))
     for (const name of preview.exerciseNames) {
       if (!byName.has(name.toLowerCase())) {
-        const id = await db.exercises.add({ name, muscle: 'other', equipment: 'machine', notes: '', restSec: 90, sets: 3, repMin: 8, repMax: 12, weightStep: 2.5 })
+        const reps = preview.sessions.flatMap((s) =>
+          s.exercises.filter((e) => e.name === name).map((e) => e.sets.filter((x) => x.type !== 'warmup').map((x) => x.reps)),
+        )
+        const card = guessExercise(name, reps)
+        const id = await db.exercises.add(card)
+        cards.set(id, { ...card, id })
         byName.set(name.toLowerCase(), id)
       }
     }
@@ -88,10 +95,22 @@ export async function saveImport(preview: ImportPreview): Promise<number> {
       if (existing.has(s.startedAt)) continue
       await db.sessions.add({
         ...s,
-        exercises: s.exercises.map((e, i) => ({ uid: `imp${i}`, exerciseId: byName.get(e.name.toLowerCase())!, repMin: 8, repMax: 12, restSec: 90, sets: e.sets })),
+        exercises: s.exercises.map((e, i) => {
+          const exerciseId = byName.get(e.name.toLowerCase())!
+          const c = cards.get(exerciseId)
+          return { uid: `imp${i}`, exerciseId, repMin: c?.repMin ?? 8, repMax: c?.repMax ?? 12, restSec: c?.restSec ?? 90, sets: e.sets }
+        }),
       })
       added++
     }
     return added
   })
+}
+
+/** Adds body entries, skipping days that already have a record. Returns the number added. */
+export async function saveBodyImport(entries: Omit<BodyEntry, 'id'>[]): Promise<number> {
+  const have = new Set((await db.body.toArray()).map((b) => b.date))
+  const fresh = entries.filter((e) => !have.has(e.date))
+  await db.body.bulkAdd(fresh)
+  return fresh.length
 }

@@ -31,3 +31,33 @@ describe('importer', () => {
     expect(parseCSV('a;b\n"x\ny";2')).toEqual([['a', 'b'], ['x\ny', '2']])
   })
 })
+
+import { guessExercise } from './exerciseGuess'
+import { isBodyCSV, buildBodyImport } from './importer'
+
+describe('warmups and guesses', () => {
+  const RU = `"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
+"день 1","6 дек. 2026, 19:57","6 дек. 2026, 21:31","","Жим лежа (Штанга)",,"",0,"normal",20,10,,,
+"день 1","6 дек. 2026, 19:57","6 дек. 2026, 21:31","","Жим лежа (Штанга)",,"",1,"normal",60,3,,,
+"день 1","6 дек. 2026, 19:57","6 дек. 2026, 21:31","","Жим лежа (Штанга)",,"",2,"normal",75,10,,,
+"день 1","6 дек. 2026, 19:57","6 дек. 2026, 21:31","","Жим лежа (Штанга)",,"",3,"normal",75,9,,,
+"день 1","6 дек. 2026, 19:57","6 дек. 2026, 21:31","","Жим от плеч (Гантели)",,"",0,"normal",22,11,,,`
+  it('parses Russian dates and marks leading light sets as warmups', () => {
+    const rows = parseCSV(RU)
+    const r = buildImport(rows, detectPreset(rows[0])!.mapping, false, true)
+    expect(new Date(r.sessions[0].startedAt).getMonth()).toBe(11)
+    expect(r.sessions[0].exercises[0].sets.map((s) => s.type)).toEqual(['warmup', 'warmup', 'normal', 'normal'])
+    expect(r.sessions[0].exercises[1].sets[0].type).toBe('normal')
+  })
+  it('guesses muscle, equipment and rep range', () => {
+    expect(guessExercise('Румынская становая тяга (Штанга)', [[9, 9, 9]])).toMatchObject({ muscle: 'hamstrings', equipment: 'barbell', repMax: 10, sets: 3 })
+    expect(guessExercise('Жим от плеч (Гантели)', [[11, 11]])).toMatchObject({ muscle: 'shoulders', equipment: 'dumbbell', repMax: 12, weightStep: 2 })
+    expect(guessExercise('Разгибание рук на трицепс (Блок)', [[14]])).toMatchObject({ muscle: 'triceps', equipment: 'cable', repMax: 15 })
+    expect(guessExercise('Бабочка (Тренажёр)', [[12]]).muscle).toBe('chest')
+  })
+  it('imports Hevy measurements', () => {
+    const rows = parseCSV(`"date","weight_kg","fat_percent","neck_cm","left_bicep_cm","right_bicep_cm"\n"14 мая 2026, 00:00",72.2,,,,`)
+    expect(isBodyCSV(rows[0])).toBe(true)
+    expect(buildBodyImport(rows)).toEqual([{ date: '2026-05-14', weight: 72.2 }])
+  })
+})

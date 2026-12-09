@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { parseCSV } from '../lib/csv'
-import { buildImport, detectPreset, IMPORT_FIELDS, type ImportField, type Mapping } from '../lib/importer'
-import { saveImport } from '../db/backup'
+import { buildBodyImport, buildImport, detectPreset, IMPORT_FIELDS, isBodyCSV, type ImportField, type Mapping } from '../lib/importer'
+import { saveBodyImport, saveImport } from '../db/backup'
 import { Button, Card, Field, Header, Page, Toggle, inputCls } from '../components/ui'
 import { go } from '../router'
 
@@ -12,9 +12,12 @@ export function ImportScreen() {
   const [mapping, setMapping] = useState<Mapping>({})
   const [preset, setPreset] = useState<string | null>(null)
   const [lbs, setLbs] = useState(false)
+  const [autoWarmup, setAutoWarmup] = useState(true)
   const [busy, setBusy] = useState(false)
   const headers = rows?.[0] ?? []
-  const preview = useMemo(() => (rows && REQUIRED.every((f) => mapping[f]) ? buildImport(rows, mapping, lbs) : null), [rows, mapping, lbs])
+  const isBody = isBodyCSV(headers)
+  const body = useMemo(() => (rows && isBody ? buildBodyImport(rows) : []), [rows, isBody])
+  const preview = useMemo(() => (rows && !isBody && REQUIRED.every((f) => mapping[f]) ? buildImport(rows, mapping, lbs, autoWarmup) : null), [rows, isBody, mapping, lbs, autoWarmup])
 
   const load = async (file?: File) => {
     if (!file) return
@@ -40,7 +43,26 @@ export function ImportScreen() {
           Выбрать CSV-файл
           <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
         </label>
-        {rows && (
+        {rows && isBody && (
+          <Card className="space-y-2">
+            <p>Это файл замеров тела: записей <b>{body.length}</b>.</p>
+            <Button
+              variant="primary"
+              className="w-full"
+              disabled={busy || !body.length}
+              onClick={async () => {
+                setBusy(true)
+                const n = await saveBodyImport(body)
+                setBusy(false)
+                alert(`Добавлено записей: ${n}`)
+                go('/stats')
+              }}
+            >
+              Импортировать замеры
+            </Button>
+          </Card>
+        )}
+        {rows && !isBody && (
           <>
             <Card className="space-y-3">
               <p className="text-sm text-muted">{preset ? `Формат распознан: ${preset}` : 'Формат не распознан, сопоставь колонки вручную'} · строк: {rows.length - 1}</p>
@@ -53,6 +75,8 @@ export function ImportScreen() {
                 </Field>
               ))}
               <Toggle label="Вес в фунтах (перевести в кг)" checked={lbs} onChange={setLbs} />
+              <Toggle label="Разминку определить автоматически" checked={autoWarmup} onChange={setAutoWarmup} />
+              <p className="text-xs text-muted">Если ты вносил разминочные подходы как обычные: первые подходы с весом не больше 80% от рабочего пометятся как разминка и не будут портить подсказки прогрессии.</p>
             </Card>
             {preview && (
               <Card className="space-y-2">
@@ -60,7 +84,7 @@ export function ImportScreen() {
                   Тренировок: <b>{preview.sessions.length}</b>, упражнений: <b>{preview.exerciseNames.length}</b>
                   {preview.skippedRows > 0 && <span className="text-muted">, пропущено строк: {preview.skippedRows}</span>}
                 </p>
-                <p className="text-sm text-muted">Новые упражнения попадут в группу «Другое», группу мышц потом можно поменять в разделе «Упражнения».</p>
+                <p className="text-sm text-muted">Для новых упражнений группа мышц, снаряд и диапазон повторов угадываются по названию и истории. Проверь их потом в разделе «Упражнения».</p>
                 <Button
                   variant="primary"
                   className="w-full"

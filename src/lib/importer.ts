@@ -1,4 +1,4 @@
-import type { Session, SetType } from '../db/types'
+import type { BodyEntry, Session, SetEntry, SetType } from '../db/types'
 
 /** Fields our importer understands. Every preset maps CSV headers to these. */
 export const IMPORT_FIELDS = {
@@ -93,6 +93,17 @@ export type ImportSession = Omit<Session, 'exercises'> & {
   exercises: { name: string; notes?: string; sets: Session['exercises'][number]['sets'] }[]
 }
 
+/**
+ * Hevy/Strong have no separate "warm-up" for people who log them as normal sets.
+ * Leading sets that are clearly lighter than the top weight (<= 80%) are warm-ups.
+ */
+export function markWarmups(sets: SetEntry[]) {
+  const max = Math.max(0, ...sets.filter((s) => s.type === 'normal').map((s) => s.weight))
+  if (max <= 0) return
+  const firstWork = sets.findIndex((s) => s.type === 'normal' && s.weight > max * 0.8)
+  for (let i = 0; i < firstWork; i++) if (sets[i].type === 'normal') sets[i].type = 'warmup'
+}
+
 export interface ImportPreview {
   sessions: ImportSession[]
   exerciseNames: string[]
@@ -100,7 +111,7 @@ export interface ImportPreview {
 }
 
 /** Groups rows into workouts by (start date + workout title). Exercise ids are resolved later. */
-export function buildImport(rows: string[][], mapping: Mapping, lbs = false): ImportPreview {
+export function buildImport(rows: string[][], mapping: Mapping, lbs = false, autoWarmup = false): ImportPreview {
   const [headers, ...data] = rows
   const col = (f: ImportField) => (mapping[f] ? headers.indexOf(mapping[f]!) : -1)
   const idx = Object.fromEntries((Object.keys(IMPORT_FIELDS) as ImportField[]).map((f) => [f, col(f)])) as Record<ImportField, number>
@@ -134,5 +145,46 @@ export function buildImport(rows: string[][], mapping: Mapping, lbs = false): Im
     ex.sets.push({ weight, reps, type: setType(get(r, 'setType')), done: true, rpe: Number.isNaN(rpe) ? null : rpe })
     names.add(exName)
   }
+  if (autoWarmup) for (const g of groups.values()) for (const e of g.exercises) markWarmups(e.sets)
   return { sessions: [...groups.values()].sort((a, b) => a.startedAt - b.startedAt), exerciseNames: [...names], skippedRows: skipped }
+}
+
+const BODY_COLS: Record<string, keyof BodyEntry | ['avg', string, string]> = {
+  weight_kg: 'weight',
+  waist_cm: 'waist',
+  chest_cm: 'chest',
+  hips_cm: 'hips',
+  neck_cm: 'neck',
+}
+
+export const isBodyCSV = (headers: string[]) => headers.includes('date') && headers.includes('weight_kg') && headers.includes('neck_cm')
+
+/** Hevy "measurement_data.csv" -> body entries (one per day; the later row of a day wins). */
+export function buildBodyImport(rows: string[][]): Omit<BodyEntry, 'id'>[] {
+  const [headers, ...data] = rows
+  const col = (n: string) => headers.indexOf(n)
+  const byDay = new Map<string, Omit<BodyEntry, 'id'>>()
+  const val = (r: string[], n: string) => {
+    const i = col(n)
+    const v = i >= 0 ? num(r[i]) : NaN
+    return Number.isNaN(v) ? undefined : v
+  }
+  const avg = (a?: number, b?: number) => (a != null && b != null ? Math.round(((a + b) / 2) * 10) / 10 : (a ?? b))
+  for (const r of data) {
+    const ts = parseDate(r[col('date')] ?? '')
+    if (Number.isNaN(ts)) continue
+    const d = new Date(ts)
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    const e: Omit<BodyEntry, 'id'> = { date }
+    for (const [c, f] of Object.entries(BODY_COLS)) {
+      const v = val(r, c)
+      if (v != null && typeof f === 'string') (e as Record<string, unknown>)[f] = v
+    }
+    const arm = avg(val(r, 'left_bicep_cm'), val(r, 'right_bicep_cm'))
+    const thigh = avg(val(r, 'left_thigh_cm'), val(r, 'right_thigh_cm'))
+    if (arm != null) e.arm = arm
+    if (thigh != null) e.thigh = thigh
+    if (Object.keys(e).length > 1) byDay.set(date, { ...byDay.get(date), ...e })
+  }
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date))
 }
