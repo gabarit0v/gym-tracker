@@ -1,9 +1,10 @@
 import { db } from '../db/db'
-import type { AiSettings, Equipment, Exercise, MuscleGroup, Program } from '../db/types'
+import type { AiSettings, BodyEntry, Equipment, Exercise, MuscleGroup, Program, Session } from '../db/types'
 import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '../db/types'
-import { exerciseHistory, isWorking, personalRecords } from './stats'
+import { exerciseHistory, isWorking, personalRecords, tonnageBuckets } from './stats'
+import { isStalled } from './progression'
 import { nextInRotation } from './rotation'
-import { DAY, dayKey } from './dates'
+import { DAY, dayKey, weekStart } from './dates'
 import { uid } from './id'
 
 export interface ChatMessage {
@@ -48,22 +49,25 @@ const SYSTEM = `Ты — тренер-помощник внутри личног
 create_exercise нужен, если упражнения нет в библиотеке из контекста: создай его перед add_exercise/replace_exercise. muscle: chest, back, shoulders, biceps, triceps, forearms, quads, hamstrings, glutes, calves, abs, other. equipment: barbell, dumbbell, machine, cable, bodyweight.
 Названия программ, дней и упражнений пиши точно как в контексте. Изменения применятся только после нажатия «Применить», а новое упражнение будет создано только у этого пользователя.`
 
-export async function buildContext(): Promise<string> {
-  const [programs, exercisesArr, allSessions, body] = await Promise.all([
-    db.programs.orderBy('order').toArray(),
-    db.exercises.toArray(),
-    db.sessions.where('status').equals('done').toArray(),
-    db.body.orderBy('date').toArray(),
-  ])
+export interface ContextInput {
+  programs: Program[]
+  exercises: Exercise[]
+  sessions: Session[] // finished sessions only
+  body: BodyEntry[]
+  now?: number
+}
+
+/** Everything the assistant knows about the user, as compact text. Pure: easy to test. */
+export function composeContext({ programs, exercises: exercisesArr, sessions: allSessions, body, now = Date.now() }: ContextInput): string {
   const ex = new Map(exercisesArr.map((e) => [e.id!, e]))
   const name = (id: number) => ex.get(id)?.name ?? '?'
-  const lines: string[] = [`Сегодня: ${dayKey(Date.now())}`]
+  const lines: string[] = [`Сегодня: ${dayKey(now)}`]
 
   lines.push(`\n## Библиотека упражнений (${exercisesArr.length})`)
   lines.push(exercisesArr.map((e) => `${e.name} [${e.muscle}, ${e.equipment}, ${e.sets}x${e.repMin}-${e.repMax}]`).join('; '))
 
-  lines.push('\n## Программы')
-  for (const p of programs) {
+  lines.push('\n## Программы (в порядке ротации)')
+  for (const p of [...programs].sort((a, b) => a.order - b.order)) {
     lines.push(`### ${p.name}${p.inRotation ? '' : ' (вне ротации)'}`)
     for (const d of p.days) {
       const items = d.exercises.map((pe) => {
@@ -76,33 +80,86 @@ export async function buildContext(): Promise<string> {
   const next = nextInRotation(programs, allSessions)
   if (next) lines.push(`Следующая по ротации: ${next.programName} / ${next.dayName}`)
 
-  const since = Date.now() - 56 * DAY
-  const recent = allSessions.filter((s) => s.startedAt >= since).sort((a, b) => a.startedAt - b.startedAt)
-  lines.push(`\n## Тренировки за 8 недель (${recent.length})`)
+  // --- overall picture
+  const sorted = [...allSessions].sort((a, b) => a.startedAt - b.startedAt)
+  if (sorted.length) {
+    const last = sorted[sorted.length - 1]
+    lines.push(`\n## Общая картина`)
+    lines.push(`Тренировок всего: ${sorted.length}, первая ${dayKey(sorted[0].startedAt)}, последняя ${dayKey(last.startedAt)} (${Math.floor((now - last.startedAt) / DAY)} дн. назад).`)
+    let maxGap = 0
+    let gapEnd = ''
+    for (let i = 1; i < sorted.length; i++) {
+      const gap = Math.round((sorted[i].startedAt - sorted[i - 1].startedAt) / DAY)
+      if (sorted[i].startedAt >= now - 112 * DAY && gap > maxGap) {
+        maxGap = gap
+        gapEnd = dayKey(sorted[i].startedAt)
+      }
+    }
+    if (maxGap > 4) lines.push(`Самый длинный перерыв за 16 недель: ${maxGap} дн. (до ${gapEnd}).`)
+  }
+
+  // --- weekly load by muscle
+  const weekFrom = weekStart(now) - 7 * 7 * DAY
+  const weeks = tonnageBuckets(allSessions, ex, weekFrom, now + 1, 'week')
+  lines.push('\n## Нагрузка по неделям (тоннаж, кг, без разминки; тренировок)')
+  for (const w of weeks) {
+    const n = allSessions.filter((s) => weekStart(s.startedAt) === w.week).length
+    const mus = Object.entries(w.byMuscle).sort((a, b) => b[1] - a[1]).map(([m, v]) => `${MUSCLE_LABELS[m as MuscleGroup]} ${Math.round(v)}`).join(', ')
+    lines.push(`- нед. с ${dayKey(w.week)}: всего ${Math.round(w.total)}, трен. ${n}${mus ? ` (${mus})` : ''}`)
+  }
+
+  // --- recent sessions in detail
+  const since = now - 56 * DAY
+  const recent = sorted.filter((s) => s.startedAt >= since)
+  lines.push(`\n## Тренировки за 8 недель (${recent.length}), вес x повторы@RPE`)
   for (const s of recent) {
     const parts = s.exercises.map((e) => {
       const sets = e.sets.filter(isWorking)
       return `${name(e.exerciseId)} ${sets.map((x) => `${x.weight}x${x.reps}${x.rpe ? '@' + x.rpe : ''}`).join(',')}`
     })
-    lines.push(`- ${dayKey(s.startedAt)} ${s.dayName ?? ''}: ${parts.join('; ')}${s.notes ? ` | заметка: ${s.notes.slice(0, 120)}` : ''}`)
+    const mins = s.finishedAt ? ` ${Math.round((s.finishedAt - s.startedAt) / 60000)}мин` : ''
+    lines.push(`- ${dayKey(s.startedAt)} ${s.dayName ?? ''}${mins}: ${parts.join('; ')}${s.notes ? ` | заметка: ${s.notes.slice(0, 120)}` : ''}`)
   }
 
-  lines.push('\n## Лучшее по упражнениям (вес / оценка 1ПМ / тренировок всего)')
+  // --- per-exercise trend: all-time picture, stalls
+  lines.push('\n## Динамика по упражнениям (за всё время)')
   for (const e of exercisesArr) {
     const h = exerciseHistory(allSessions, e.id!)
     if (!h.length) continue
-    lines.push(`- ${e.name} (${MUSCLE_LABELS[e.muscle]}): ${Math.max(...h.map((x) => x.bestWeight))} / ${Math.max(...h.map((x) => x.e1rm))} / ${h.length}${e.notes ? ` | заметка: ${e.notes}` : ''}`)
+    const firstP = h[0]
+    const lastP = h[h.length - 1]
+    const work = h.map((x) => x.sets.filter((st) => st.type === 'normal').map((st) => ({ weight: st.weight, reps: st.reps })))
+    const stalled = isStalled(work.filter((w) => w.length))
+    const best = Math.max(...h.map((x) => x.bestWeight))
+    lines.push(
+      `- ${e.name} (${MUSCLE_LABELS[e.muscle]}, диапазон ${e.repMin}-${e.repMax}, шаг ${e.weightStep}): ${h.length} трен., 1ПМ ${Math.round(firstP.e1rm)} (${dayKey(firstP.date)}) → ${Math.round(lastP.e1rm)} (${dayKey(lastP.date)}), макс. вес ${best}${stalled ? ', ПРОГРЕССА НЕТ 3+ трен.' : ''}${e.notes ? ` | заметка: ${e.notes}` : ''}`,
+    )
   }
 
-  const prs = personalRecords(allSessions).slice(0, 10)
+  const prs = personalRecords(allSessions).slice(0, 12)
   if (prs.length) {
     lines.push('\n## Последние рекорды')
     for (const p of prs) lines.push(`- ${dayKey(p.date)} ${name(p.exerciseId)}: ${p.kind} ${p.weight}x${p.reps}`)
   }
 
-  const bw = body.filter((b) => b.weight != null).slice(-8)
+  const bw = body.filter((b) => b.weight != null).slice(-10)
   if (bw.length) lines.push(`\n## Вес тела\n${bw.map((b) => `${b.date}: ${b.weight}`).join(', ')}`)
+  const meas = [...body].reverse().find((b) => ['waist', 'chest', 'arm', 'thigh', 'hips', 'neck'].some((k) => b[k as keyof BodyEntry] != null))
+  if (meas) {
+    const f = (l: string, v?: number) => (v != null ? `${l} ${v}` : '')
+    lines.push(`Последние замеры (${meas.date}), см: ${[f('талия', meas.waist), f('грудь', meas.chest), f('бицепс', meas.arm), f('бедро', meas.thigh), f('ягодицы', meas.hips), f('шея', meas.neck)].filter(Boolean).join(', ')}`)
+  }
   return lines.join('\n')
+}
+
+export async function buildContext(): Promise<string> {
+  const [programs, exercises, sessions, body] = await Promise.all([
+    db.programs.orderBy('order').toArray(),
+    db.exercises.toArray(),
+    db.sessions.where('status').equals('done').toArray(),
+    db.body.orderBy('date').toArray(),
+  ])
+  return composeContext({ programs, exercises, sessions, body })
 }
 
 export async function callModel(ai: AiSettings, history: ChatMessage[], context: string): Promise<string> {

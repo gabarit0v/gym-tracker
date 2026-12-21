@@ -31,3 +31,30 @@ describe('applyActions', () => {
     expect(describeAction({ type: 'create_exercise', name: 'X', muscle: 'back' })).toContain('X')
   })
 })
+
+import { composeContext } from './ai'
+import type { Session } from '../db/types'
+
+describe('composeContext', () => {
+  const day = 86400000
+  const now = new Date(2026, 11, 21, 12).getTime()
+  const sess = (id: number, daysAgo: number, w: number, reps: number): Session => ({
+    id, status: 'done', startedAt: now - daysAgo * day, finishedAt: now - daysAgo * day + 3600000, notes: '', dayName: 'Push',
+    exercises: [{ uid: 'u', exerciseId: 1, repMin: 8, repMax: 12, restSec: 90, sets: [{ weight: w, reps, type: 'normal', done: true }] }],
+  })
+  const ctx = composeContext({
+    programs: [{ id: 1, name: 'P', order: 0, inRotation: true, days: [{ id: 'd', name: 'Push', exercises: [{ uid: 'a', exerciseId: 1 }] }] }],
+    exercises: [{ id: 1, name: 'Жим', muscle: 'chest', equipment: 'barbell', notes: '', restSec: 90, sets: 3, repMin: 8, repMax: 12, weightStep: 2.5 }],
+    sessions: [sess(1, 40, 60, 10), sess(2, 30, 60, 8), sess(3, 20, 60, 8), sess(4, 10, 60, 8), sess(5, 3, 60, 8)],
+    body: [{ date: '2026-12-01', weight: 75, waist: 80 }],
+    now,
+  })
+  it('contains program, trend with stall flag, weekly load, body', () => {
+    expect(ctx).toContain('## Программы')
+    expect(ctx).toContain('Push: Жим 3x8-12')
+    expect(ctx).toContain('ПРОГРЕССА НЕТ')
+    expect(ctx).toContain('## Нагрузка по неделям')
+    expect(ctx).toContain('2026-12-01: 75')
+    expect(ctx).toContain('талия 80')
+  })
+})
