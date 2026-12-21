@@ -1,6 +1,6 @@
 import { db } from '../db/db'
-import type { AiSettings, Exercise, Program } from '../db/types'
-import { MUSCLE_LABELS } from '../db/types'
+import type { AiSettings, Equipment, Exercise, MuscleGroup, Program } from '../db/types'
+import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '../db/types'
 import { exerciseHistory, isWorking, personalRecords } from './stats'
 import { nextInRotation } from './rotation'
 import { DAY, dayKey } from './dates'
@@ -15,6 +15,7 @@ export interface ChatMessage {
 
 /** Program changes the assistant may propose. Applied only after the user taps "Apply". */
 export type AiAction =
+  | { type: 'create_exercise'; name: string; muscle?: string; equipment?: string; sets?: number; repMin?: number; repMax?: number; restSec?: number; weightStep?: number; notes?: string }
   | { type: 'set_params'; program: string; day: string; exercise: string; sets?: number; repMin?: number; repMax?: number; restSec?: number }
   | { type: 'add_exercise'; program: string; day: string; exercise: string; sets?: number; repMin?: number; repMax?: number; restSec?: number }
   | { type: 'remove_exercise'; program: string; day: string; exercise: string }
@@ -28,17 +29,24 @@ export class AiError extends Error {
   }
 }
 
-const SYSTEM = `Ты — тренер-помощник в личном приложении для учёта тренировок. Отвечай по-русски, коротко и по делу, как опытный тренер.
-Ниже контекст: программы, сводка тренировок за ~8 недель, рекорды, вес тела. Опирайся на эти данные, не выдумывай цифры.
+const SYSTEM = `Ты — тренер-помощник внутри личного приложения для учёта тренировок. Отвечай по-русски, коротко и по делу, как опытный тренер.
+
+ТВОЯ ОБЛАСТЬ: только анализ тренировочной программы и помощь, связанная с ней: что делать сегодня, почему стоит прогресс, баланс нагрузки, подбор и замена упражнений, подходы и повторы, отдых, разгрузка, добавление упражнения в программу или в библиотеку.
+Если вопрос вне этой области (погода, код, политика, общие темы и т.п.), вежливо откажи одной фразой и предложи вопрос по тренировкам. Не давай медицинских диагнозов: при боли и травмах советуй обратиться к врачу.
+
+Ниже контекст: программы, библиотека упражнений, сводка тренировок за ~8 недель, рекорды, вес тела. Опирайся на эти данные, не выдумывай цифры.
 Прогрессия у пользователя двойная: сначала добавляет повторы до верха диапазона, потом вес.
-Если предлагаешь ИЗМЕНИТЬ программу, в самом конце ответа добавь блок:
+
+Если предлагаешь ИЗМЕНИТЬ программу или добавить упражнение в библиотеку, в самом конце ответа добавь блок:
 \`\`\`actions
-[{"type":"set_params","program":"...","day":"...","exercise":"...","sets":3,"repMin":8,"repMax":12,"restSec":90},
+[{"type":"create_exercise","name":"...","muscle":"chest","equipment":"machine","sets":3,"repMin":8,"repMax":12,"restSec":90,"weightStep":2.5,"notes":""},
+ {"type":"set_params","program":"...","day":"...","exercise":"...","sets":3,"repMin":8,"repMax":12,"restSec":90},
  {"type":"add_exercise","program":"...","day":"...","exercise":"...","sets":3,"repMin":10,"repMax":15},
  {"type":"remove_exercise","program":"...","day":"...","exercise":"..."},
  {"type":"replace_exercise","program":"...","day":"...","exercise":"старое","with":"новое"}]
 \`\`\`
-Названия программ, дней и упражнений пиши точно как в контексте. Изменения применятся только после нажатия «Применить».`
+create_exercise нужен, если упражнения нет в библиотеке из контекста: создай его перед add_exercise/replace_exercise. muscle: chest, back, shoulders, biceps, triceps, forearms, quads, hamstrings, glutes, calves, abs, other. equipment: barbell, dumbbell, machine, cable, bodyweight.
+Названия программ, дней и упражнений пиши точно как в контексте. Изменения применятся только после нажатия «Применить», а новое упражнение будет создано только у этого пользователя.`
 
 export async function buildContext(): Promise<string> {
   const [programs, exercisesArr, allSessions, body] = await Promise.all([
@@ -50,6 +58,9 @@ export async function buildContext(): Promise<string> {
   const ex = new Map(exercisesArr.map((e) => [e.id!, e]))
   const name = (id: number) => ex.get(id)?.name ?? '?'
   const lines: string[] = [`Сегодня: ${dayKey(Date.now())}`]
+
+  lines.push(`\n## Библиотека упражнений (${exercisesArr.length})`)
+  lines.push(exercisesArr.map((e) => `${e.name} [${e.muscle}, ${e.equipment}, ${e.sets}x${e.repMin}-${e.repMax}]`).join('; '))
 
   lines.push('\n## Программы')
   for (const p of programs) {
@@ -154,8 +165,9 @@ export function parseAnswer(raw: string): { text: string; actions?: AiAction[] }
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export function describeAction(a: AiAction): string {
-  const params = 'sets' in a || 'repMin' in a ? ` ${'sets' in a && a.sets ? a.sets + 'x' : ''}${'repMin' in a && a.repMin ? a.repMin : ''}${'repMax' in a && a.repMax ? '–' + a.repMax : ''}` : ''
+  const params = a.type !== 'create_exercise' && ('sets' in a || 'repMin' in a) ? ` ${'sets' in a && a.sets ? a.sets + 'x' : ''}${'repMin' in a && a.repMin ? a.repMin : ''}${'repMax' in a && a.repMax ? '–' + a.repMax : ''}` : ''
   switch (a.type) {
+    case 'create_exercise': return `Новое упражнение: ${a.name}${a.muscle ? ` (${a.muscle})` : ''}`
     case 'set_params': return `${a.day}: ${a.exercise} →${params}${a.restSec ? `, отдых ${a.restSec}с` : ''}`
     case 'add_exercise': return `${a.day}: + ${a.exercise}${params}`
     case 'remove_exercise': return `${a.day}: − ${a.exercise}`
@@ -178,6 +190,27 @@ export async function applyActions(actions: AiAction[]): Promise<string[]> {
   const exercises = await db.exercises.toArray()
   const touched = new Set<Program>()
   for (const a of actions) {
+    if (a.type === 'create_exercise') {
+      const name = String(a.name ?? '').trim()
+      if (!name) continue
+      if (exercises.some((e) => same(e.name, name))) continue // already exists
+      const num = (v: unknown, d: number, min: number, max: number) => (typeof v === 'number' && v >= min && v <= max ? v : d)
+      const repMin = num(a.repMin, 8, 1, 50)
+      const card: Omit<Exercise, 'id'> = {
+        name,
+        muscle: (a.muscle && a.muscle in MUSCLE_LABELS ? a.muscle : 'other') as MuscleGroup,
+        equipment: (a.equipment && a.equipment in EQUIPMENT_LABELS ? a.equipment : 'machine') as Equipment,
+        notes: typeof a.notes === 'string' ? a.notes.slice(0, 200) : '',
+        sets: num(a.sets, 3, 1, 10),
+        repMin,
+        repMax: Math.max(repMin, num(a.repMax, 12, 1, 60)),
+        restSec: num(a.restSec, 90, 0, 600),
+        weightStep: num(a.weightStep, 2.5, 0.25, 50),
+      }
+      const id = await db.exercises.add(card)
+      exercises.push({ ...card, id })
+      continue
+    }
     const p = programs.find((x) => same(x.name, a.program)) ?? (programs.length === 1 ? programs[0] : undefined)
     const d = p?.days.find((x) => same(x.name, a.day))
     if (!p || !d) {
