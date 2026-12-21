@@ -10,6 +10,7 @@ import { ExercisePicker } from '../components/ExercisePicker'
 import { PlateCalc } from '../components/PlateCalc'
 import { startTimer, stopTimer, unlockAudio } from '../lib/timer'
 import { roundToStep } from '../lib/progression'
+import { fromInputValue, toInputValue } from '../lib/datetime'
 import { go } from '../router'
 
 const TYPE_LABEL: Record<SetType, string> = { normal: '', warmup: 'Р', drop: 'Д' }
@@ -231,6 +232,19 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         ) : (
           <p className="text-sm text-muted">Таймер отдыха выключен в Настройках.</p>
         )}
+        <label className="block space-y-1">
+          <span className="text-sm text-muted">Время начала (если забыл включить вовремя)</span>
+          <input
+            type="datetime-local"
+            className="h-12 w-full rounded-lg bg-card2 px-3 text-base outline-none focus:ring-2 focus:ring-accent"
+            value={toInputValue(session.startedAt)}
+            max={toInputValue(Date.now())}
+            onChange={(e) => {
+              const ts = fromInputValue(e.target.value)
+              if (!Number.isNaN(ts) && ts <= Date.now()) setSession((x) => ({ ...x, startedAt: ts }))
+            }}
+          />
+        </label>
         <p className="text-sm text-muted">Тап по номеру подхода меняет тип: обычный → Р (разминка) → Д (дроп).</p>
         <Button variant="primary" className="w-full" onClick={finish}>Завершить</Button>
         <Button variant="danger" className="w-full" onClick={discard}>Удалить тренировку</Button>

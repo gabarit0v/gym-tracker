@@ -24,6 +24,7 @@ export function ExercisesScreen() {
       <Header title="Упражнения" backBtn right={<Button variant="primary" onClick={() => setEdit({ ...EMPTY })}>+</Button>} />
       <Page>
         <input className={inputCls} placeholder="Поиск…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Button variant="primary" className="w-full" onClick={() => setEdit({ ...EMPTY })}>+ Своё упражнение</Button>
         {(Object.keys(MUSCLE_LABELS) as MuscleGroup[]).filter((m) => groups.has(m)).map((m) => (
           <div key={m}>
             <h2 className="px-1 pb-1 pt-3 text-sm font-semibold uppercase text-muted">{MUSCLE_LABELS[m]}</h2>
@@ -43,7 +44,7 @@ export function ExercisesScreen() {
   )
 }
 
-export function ExerciseForm({ ex, onClose }: { ex: Exercise; onClose: () => void }) {
+export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [v, setV] = useState(ex)
   const used = useLiveQuery(
     async () => (ex.id ? (await db.sessions.filter((s) => s.exercises.some((e) => e.exerciseId === ex.id)).count()) + (await db.programs.filter((p) => p.days.some((d) => d.exercises.some((e) => e.exerciseId === ex.id))).count()) : 0),
@@ -53,7 +54,11 @@ export function ExerciseForm({ ex, onClose }: { ex: Exercise; onClose: () => voi
   const save = async () => {
     if (!v.name.trim()) return alert('Введи название')
     if (v.repMin > v.repMax) return alert('Минимум повторов больше максимума')
-    await db.exercises.put({ ...v, name: v.name.trim() })
+    const name = v.name.trim()
+    const dup = await db.exercises.where('name').equalsIgnoreCase(name).first()
+    if (dup && dup.id !== v.id) return alert('Упражнение с таким названием уже есть')
+    const id = await db.exercises.put({ ...v, name })
+    onSaved?.({ ...v, name, id })
     onClose()
   }
   return (
