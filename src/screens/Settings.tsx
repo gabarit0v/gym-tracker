@@ -6,14 +6,18 @@ import { clearDemoData, hasDemoData } from '../db/seed'
 import { Button, Card, Field, Header, NumField, Page, Segmented, Toggle, inputCls } from '../components/ui'
 import { fmtDate } from '../lib/dates'
 import { go } from '../router'
+import { cloudEnabled } from '../cloud/config'
+import { runSync, signIn, signOut, useCloud } from '../cloud/cloud'
+import { markAllForPublishing } from '../cloud/sync'
 
-const MODELS = {
+const MODELS: Record<'gemini' | 'openrouter', string[]> = {
   gemini: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview'],
   openrouter: ['openrouter/free'],
 }
 
 export function SettingsScreen() {
   const s = useSettings()
+  const cloud = useCloud()
   const demo = useLiveQuery(hasDemoData, [], false)
   const [persisted, setPersisted] = useState<boolean | null>(null)
   const [showKey, setShowKey] = useState(false)
@@ -65,13 +69,23 @@ export function SettingsScreen() {
           {demo && <Button className="w-full" onClick={() => confirm('Удалить демо-программу и демо-историю?') && clearDemoData()}>Очистить демо-данные</Button>}
         </Card>
 
+        {cloudEnabled && <CloudBlock />}
+
         <h2 className="px-1 pt-2 font-bold">ИИ-тренер</h2>
         <Card className="space-y-3">
           <Segmented
             value={s.ai.provider}
-            onChange={(provider) => updateSettings({ ai: { ...s.ai, provider, model: MODELS[provider][0] } })}
-            options={[['gemini', 'Google Gemini'], ['openrouter', 'OpenRouter']]}
+            onChange={(provider) => updateSettings({ ai: { ...s.ai, provider, model: provider === 'cloud' ? s.ai.model : MODELS[provider][0] } })}
+            options={[
+              ...(cloudEnabled && cloud.email ? ([['cloud', 'Облако']] as [typeof s.ai.provider, string][]) : []),
+              ['gemini', 'Google Gemini'],
+              ['openrouter', 'OpenRouter'],
+            ]}
           />
+          {s.ai.provider === 'cloud' ? (
+            <p className="text-sm text-muted">Ключ хранится на сервере, вводить ничего не нужно. ИИ видит только данные этого устройства.</p>
+          ) : (
+            <>
           <Field label="API-ключ (хранится только на этом устройстве)">
             <div className="flex gap-2">
               <input
@@ -94,6 +108,8 @@ export function SettingsScreen() {
               ? 'Ключ бесплатно: aistudio.google.com → Get API key. Если модель перестала работать, возьми актуальное имя flash-lite модели там же.'
               : 'Ключ: openrouter.ai → Keys. Модель openrouter/free сама выбирает бесплатную модель.'}
           </p>
+            </>
+          )}
         </Card>
         <p className="px-1 pt-2 text-center text-xs text-muted">Зал · все данные только на этом устройстве</p>
       </Page>
@@ -115,5 +131,85 @@ function PlatesInput({ plates }: { plates: number[] }) {
         setRaw((list.length ? list : plates).join(', '))
       }}
     />
+  )
+}
+
+const ROLE_LABEL = { owner: 'владелец', admin: 'админ' } as const
+
+function CloudBlock() {
+  const cloud = useCloud()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+
+  const run = async (f: () => Promise<string | void>) => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      setMsg((await f()) ?? null)
+    } catch (e) {
+      setMsg(`Ошибка: ${(e as Error).message}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sync = async () => {
+    const r = await runSync()
+    return `Готово: новых упражнений ${r.added}, связано ${r.linked}, отправлено ${r.pushed}.`
+  }
+
+  return (
+    <>
+      <h2 className="px-1 pt-2 font-bold">Облако</h2>
+      <Card className="space-y-3">
+        {cloud.email ? (
+          <>
+            <p className="text-sm">
+              Вход выполнен: <b>{cloud.email}</b> ({cloud.role ? ROLE_LABEL[cloud.role] : '—'})
+            </p>
+            <p className="text-sm text-muted">
+              Общая библиотека упражнений. Новые упражнения, которые ты создаёшь, попадают всем. Тренировки и программы остаются на этом устройстве.
+              {cloud.lastSyncAt ? ` Последняя синхронизация: ${fmtDate(cloud.lastSyncAt)}.` : ''}
+            </p>
+            <Button variant="primary" className="w-full" disabled={busy} onClick={() => run(sync)}>Синхронизировать</Button>
+            <Button
+              className="w-full"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  const n = await markAllForPublishing()
+                  if (!n) return 'Все твои упражнения уже в общей базе.'
+                  const r = await runSync()
+                  return `Отправлено в общую базу: ${r.pushed}.`
+                })
+              }
+            >
+              Отправить мои упражнения в общую базу
+            </Button>
+            <Button className="w-full" disabled={busy} onClick={() => run(async () => void (await signOut()))}>Выйти</Button>
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-muted">Вход нужен для общей библиотеки упражнений и ИИ без ключа. Аккаунт выдаёт владелец.</p>
+            <Field label="Почта"><input className={inputCls} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
+            <Field label="Пароль"><input className={inputCls} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+            <Button
+              variant="primary"
+              className="w-full"
+              disabled={busy || !email || !password}
+              onClick={() => run(async () => {
+                await signIn(email, password)
+                setPassword('')
+                return sync()
+              })}
+            >
+              Войти
+            </Button>
+          </>
+        )}
+        {msg && <p className="text-sm">{msg}</p>}
+      </Card>
+    </>
   )
 }

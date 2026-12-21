@@ -22,6 +22,9 @@ export class GymDB extends Dexie {
       body: '++id, date',
       kv: 'key',
     })
+    this.version(2).stores({
+      exercises: '++id, name, muscle, sharedId',
+    })
   }
 }
 

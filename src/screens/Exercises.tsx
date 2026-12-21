@@ -4,6 +4,10 @@ import { db } from '../db/db'
 import { EQUIPMENT_LABELS, MUSCLE_LABELS, type Equipment, type Exercise, type MuscleGroup } from '../db/types'
 import { Button, Card, Field, Header, NumField, Page, Sheet, inputCls } from '../components/ui'
 import { go } from '../router'
+import { cloudEnabled } from '../cloud/config'
+import { getCloud, syncQuietly, useCloud } from '../cloud/cloud'
+import { supabaseRemote } from '../cloud/remote'
+import { pushSharedFields } from '../cloud/sync'
 
 const EMPTY: Exercise = { name: '', muscle: 'chest', equipment: 'machine', notes: '', restSec: 90, sets: 3, repMin: 8, repMax: 12, weightStep: 2.5 }
 
@@ -46,6 +50,8 @@ export function ExercisesScreen() {
 
 export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: () => void; onSaved?: (e: Exercise) => void }) {
   const [v, setV] = useState(ex)
+  const cloud = useCloud()
+  const locked = cloudEnabled && !!ex.sharedId && cloud.role !== 'owner' // name/muscle/equipment of a shared exercise: owner only
   const used = useLiveQuery(
     async () => (ex.id ? (await db.sessions.filter((s) => s.exercises.some((e) => e.exerciseId === ex.id)).count()) + (await db.programs.filter((p) => p.days.some((d) => d.exercises.some((e) => e.exerciseId === ex.id))).count()) : 0),
     [ex.id],
@@ -57,21 +63,29 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
     const name = v.name.trim()
     const dup = await db.exercises.where('name').equalsIgnoreCase(name).first()
     if (dup && dup.id !== v.id) return alert('Упражнение с таким названием уже есть')
-    const id = await db.exercises.put({ ...v, name })
-    onSaved?.({ ...v, name, id })
+    const role = getCloud().role
+    // new exercise by an owner/admin goes to the shared library (published right away when online)
+    const toSave = { ...v, name, ...(!v.id && cloudEnabled && role ? { pendingShare: true } : {}) }
+    const id = await db.exercises.put(toSave)
+    onSaved?.({ ...toSave, id })
+    if (cloudEnabled && role) {
+      if (!v.id) syncQuietly()
+      else if (role === 'owner' && v.sharedId) pushSharedFields(supabaseRemote, { ...toSave, id }).catch(() => undefined)
+    }
     onClose()
   }
   return (
     <Sheet open onClose={onClose} title={ex.id ? 'Упражнение' : 'Новое упражнение'}>
-      <Field label="Название"><input className={inputCls} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
+      <Field label="Название"><input className={inputCls} disabled={locked} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
+      {locked && <p className="text-sm text-muted">Упражнение из общей базы: название, группу мышц и снаряд меняет владелец. Остальное (подходы, повторы, отдых, заметка) твоё.</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Группа мышц">
-          <select className={inputCls} value={v.muscle} onChange={(e) => setV({ ...v, muscle: e.target.value as MuscleGroup })}>
+          <select className={inputCls} disabled={locked} value={v.muscle} onChange={(e) => setV({ ...v, muscle: e.target.value as MuscleGroup })}>
             {Object.entries(MUSCLE_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </Field>
         <Field label="Снаряд">
-          <select className={inputCls} value={v.equipment} onChange={(e) => setV({ ...v, equipment: e.target.value as Equipment })}>
+          <select className={inputCls} disabled={locked} value={v.equipment} onChange={(e) => setV({ ...v, equipment: e.target.value as Equipment })}>
             {Object.entries(EQUIPMENT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </Field>
@@ -90,14 +104,22 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
         <Button
           variant="danger"
           className="w-full"
-          disabled={used > 0}
+          disabled={used > 0 || locked}
           onClick={async () => {
-            if (!confirm('Удалить упражнение?')) return
+            const shared = cloudEnabled && !!ex.sharedId
+            if (!confirm(shared ? 'Удалить упражнение из общей базы у ВСЕХ?' : 'Удалить упражнение?')) return
+            if (shared) {
+              try {
+                await supabaseRemote.remove(ex.sharedId!)
+              } catch (e) {
+                return alert(`Не удалось удалить в облаке: ${(e as Error).message}`)
+              }
+            }
             await db.exercises.delete(ex.id!)
             onClose()
           }}
         >
-          {used > 0 ? 'Используется в истории или программах' : 'Удалить'}
+          {locked ? 'Общее упражнение: удаляет владелец' : used > 0 ? 'Используется в истории или программах' : 'Удалить'}
         </Button>
       )}
     </Sheet>

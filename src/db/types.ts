@@ -18,6 +18,10 @@ export interface Exercise {
   repMax: number
   weightStep: number
   isDemo?: boolean
+  /** id of the row in the shared (cloud) exercise library, if linked */
+  sharedId?: string
+  /** created by an admin/owner while the app could not publish it yet */
+  pendingShare?: boolean
 }
 
 export interface ProgramExercise {
@@ -136,7 +140,7 @@ export const EQUIPMENT_LABELS: Record<Equipment, string> = {
 }
 
 export interface AiSettings {
-  provider: 'gemini' | 'openrouter'
+  provider: 'gemini' | 'openrouter' | 'cloud'
   apiKey: string
   model: string
 }

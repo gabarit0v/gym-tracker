@@ -15,6 +15,7 @@ import { SessionView } from './screens/SessionView'
 import { SettingsScreen } from './screens/Settings'
 import { ImportScreen } from './screens/Import'
 import { AiChat } from './screens/AiChat'
+import { syncQuietly } from './cloud/cloud'
 
 const TABS = [
   { path: '/', label: 'Главная', icon: '🏠' },
@@ -43,7 +44,7 @@ export default function App() {
   const path = useRoute()
   const active = useLiveQuery(() => db.sessions.where('status').equals('active').count(), [], 0)
   useEffect(() => {
-    void seedIfEmpty()
+    void seedIfEmpty().then(syncQuietly)
     // ask the browser not to evict our IndexedDB under storage pressure
     void navigator.storage?.persist?.()
   }, [])

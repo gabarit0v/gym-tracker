@@ -6,6 +6,8 @@ import { isStalled } from './progression'
 import { nextInRotation } from './rotation'
 import { DAY, dayKey, weekStart } from './dates'
 import { uid } from './id'
+import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../cloud/config'
+import { accessToken } from '../cloud/cloud'
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
@@ -163,12 +165,20 @@ export async function buildContext(): Promise<string> {
 }
 
 export async function callModel(ai: AiSettings, history: ChatMessage[], context: string): Promise<string> {
-  if (!ai.apiKey.trim()) throw new AiError('nokey', 'Не задан API-ключ. Добавь его в Настройках → ИИ.')
+  if (ai.provider !== 'cloud' && !ai.apiKey.trim()) throw new AiError('nokey', 'Не задан API-ключ. Добавь его в Настройках → ИИ.')
   const system = `${SYSTEM}\n\n# КОНТЕКСТ\n${context}`
   const msgs = history.slice(-12)
   let res: Response
   try {
-    if (ai.provider === 'gemini') {
+    if (ai.provider === 'cloud') {
+      const token = await accessToken()
+      if (!token) throw new AiError('auth', 'Нужно войти в облако: Настройки → Облако.')
+      res = await fetch(`${SUPABASE_URL}/functions/v1/ai`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ system, messages: msgs.map((m) => ({ role: m.role, text: m.text })) }),
+      })
+    } else if (ai.provider === 'gemini') {
       res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(ai.model)}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': ai.apiKey.trim() },
@@ -187,7 +197,8 @@ export async function callModel(ai: AiSettings, history: ChatMessage[], context:
         }),
       })
     }
-  } catch {
+  } catch (e) {
+    if (e instanceof AiError) throw e
     throw new AiError('network', 'Нет связи с сервером ИИ. Проверь интернет.')
   }
   if (res.status === 401 || res.status === 403) throw new AiError('auth', 'Ключ не подошёл (401/403). Проверь ключ в Настройках.')
@@ -198,9 +209,11 @@ export async function callModel(ai: AiSettings, history: ChatMessage[], context:
     throw new AiError('other', `Ошибка ${res.status}: ${msg}`)
   }
   const text =
-    ai.provider === 'gemini'
-      ? json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('')
-      : json?.choices?.[0]?.message?.content
+    ai.provider === 'cloud'
+      ? json?.text
+      : ai.provider === 'gemini'
+        ? json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('')
+        : json?.choices?.[0]?.message?.content
   if (!text) throw new AiError('other', 'Модель вернула пустой ответ. Попробуй ещё раз.')
   return text
 }
