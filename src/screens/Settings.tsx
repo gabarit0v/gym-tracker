@@ -80,7 +80,7 @@ export function SettingsScreen() {
                 value={s.ai.apiKey}
                 autoComplete="off"
                 onChange={(e) => updateSettings({ ai: { ...s.ai, apiKey: e.target.value } })}
-                placeholder={s.ai.provider === 'gemini' ? 'AIza…' : 'sk-or-…'}
+                placeholder={s.ai.provider === 'gemini' ? 'AQ.… или AIza…' : 'sk-or-…'}
               />
               <Button onClick={() => setShowKey(!showKey)}>{showKey ? '🙈' : '👁'}</Button>
             </div>
