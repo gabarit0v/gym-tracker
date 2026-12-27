@@ -15,7 +15,7 @@
       // Applies the saved theme before the first paint, so the screen never blinks.
       // Theme names and colors must match src/theme/themes.ts (checked by themes.test.ts).
       ;(function () {
-        var bg = { graphite: '#0b0d10', oled: '#000000', indigo: '#0c0d1c', sand: '#f6f1e8', ice: '#eef3f9', mint: '#edf6f0' }
+        var bg = { graphite: '#0b0d10', oled: '#000000', indigo: '#0c0d1c', ruby: '#150306', sand: '#f6f1e8', ice: '#eef3f9', mint: '#edf6f0' }
         var a = {}
         try { a = JSON.parse(localStorage.getItem('appearance')) || {} } catch (e) {}
         var dark = a.mode === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : a.mode !== 'light'

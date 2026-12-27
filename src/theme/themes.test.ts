@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import html from '../../index.html?raw'
 import cssRaw from '../index.css?raw'
-import { ACCENTS, DEFAULT_APPEARANCE, normalizeAppearance, resolveTheme, THEMES, type AccentId, type ThemeId } from './themes'
+import { ACCENTS, DEFAULT_APPEARANCE, normalizeAppearance, resolveTheme, THEMES, themesFor, type AccentId, type ThemeId } from './themes'
 
 const css = cssRaw.replace(/\/\*[\s\S]*?\*\//g, '')
 
@@ -80,6 +80,12 @@ describe('theme list', () => {
     expect(resolveTheme({ ...a, mode: 'system' }, false)).toBe('ice')
     expect(resolveTheme({ ...a, mode: 'light' }, true)).toBe('ice')
     expect(resolveTheme({ ...a, mode: 'dark' }, false)).toBe('oled')
+  })
+  it('offers the personal theme only to the owner', () => {
+    const ids = (owner: boolean, chosen: ThemeId) => themesFor('dark', owner, chosen).map((t) => t.id)
+    expect(ids(true, 'graphite')).toContain('ruby')
+    expect(ids(false, 'graphite')).toEqual(['graphite', 'oled', 'indigo'])
+    expect(ids(false, 'ruby')).toContain('ruby') // signed out: the chosen one stays visible
   })
   it('replaces unknown values with defaults', () => {
     expect(normalizeAppearance(undefined)).toEqual(DEFAULT_APPEARANCE)

@@ -90,7 +90,7 @@ export default function App() {
   const onWorkout = root === '/workout'
 
   return (
-    <div className="min-h-full overflow-x-clip">
+    <div className="screen overflow-x-clip">
       <Screen key={path} path={path} />
       {/* everything that floats above the tab bar; the chat keeps its input field there, so step over it */}
       <div className={`bottom-safe pointer-events-none fixed inset-x-3 z-40 mx-auto flex max-w-xl flex-col gap-2 ${root === '/ai' ? 'pb-20' : ''}`}>

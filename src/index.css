@@ -98,6 +98,19 @@
   --color-accent: #a594ff;
   --color-on-accent: #0f0929;
 }
+/* the owner's personal theme, see `owner` in src/theme/themes.ts */
+[data-theme='ruby'] {
+  --color-bg: #150306;
+  --color-card: #250a0f;
+  --color-card2: #381219;
+  --color-line: #56202a;
+  --color-fg: #fff0f0;
+  --color-muted: #d6a6aa;
+  --color-accent: #ff4b55;
+  --color-on-accent: #1c0204;
+  --rim: rgb(255 190 190 / 0.34);
+  --rim-soft: rgb(255 120 130 / 0.13);
+}
 
 /* states and charts for light surfaces */
 [data-scheme='light'] {
@@ -197,6 +210,9 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-app
   --nav-h: 4rem;
   --nav-gap: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem));
 }
+/* Every screen is at least 1px taller than the phone, so all of them can scroll. On a page that cannot,
+   phones measure the screen shorter (status bar in Safari, address bar in Chrome) and the tab bar jumps up. */
+.screen { min-height: calc(100vh + 1px); min-height: calc(100lvh + 1px); }
 /* things that sit right above the floating tab bar */
 .bottom-safe { bottom: calc(var(--nav-gap) + var(--nav-h) + 0.625rem); }
 .page-bottom { padding-bottom: calc(var(--nav-gap) + var(--nav-h) + 7rem); }

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { updateSettings, useSettings } from '../db/settings'
+import { useCloud } from '../cloud/cloud'
 import { haptic } from '../lib/motion'
-import { ACCENTS, normalizeAppearance, resolveTheme, THEMES, type Appearance, type Scheme, type ThemeMode } from '../theme/themes'
+import { ACCENTS, normalizeAppearance, resolveTheme, THEMES, themesFor, type Appearance, type Scheme, type ThemeMode } from '../theme/themes'
 import { CheckIcon } from './icons'
 import { Card, Segmented } from './ui'
 
@@ -15,6 +16,7 @@ const MODES: [ThemeMode, string][] = [['system', 'Системная'], ['light'
 
 export function AppearanceCard() {
   const a = normalizeAppearance(useSettings().appearance)
+  const isOwner = useCloud().role === 'owner'
   const systemDark = useSyncExternalStore(watch, () => media.matches)
   const current = resolveTheme(a, systemDark)
   const scheme = THEMES.find((t) => t.id === current)!.scheme
@@ -26,7 +28,7 @@ export function AppearanceCard() {
     <div className="space-y-2">
       {title && <p className="text-sm text-muted">{title}</p>}
       <div className="grid grid-cols-3 gap-2">
-        {THEMES.filter((t) => t.scheme === s).map((t) => {
+        {themesFor(s, isOwner, a[s]).map((t) => {
           const on = a[s] === t.id
           return (
             <button key={t.id} aria-pressed={on} onClick={() => set({ [s]: t.id })} className="text-center text-sm font-medium">
