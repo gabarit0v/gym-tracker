@@ -4,6 +4,8 @@ import { db } from '../db/db'
 import { useSettings } from '../db/settings'
 import { AiError, applyActions, buildContext, callModel, describeAction, parseAnswer, type ChatMessage } from '../lib/ai'
 import { Button, Card, Header } from '../components/ui'
+import { alertDialog, confirmDialog } from '../components/dialog'
+import { NextIcon, SendIcon, SparkIcon } from '../components/icons'
 import { go } from '../router'
 
 const QUICK = ['Что мне сегодня делать?', 'Почему я стою в жиме лёжа?', 'Подкорректируй мою программу', 'Как у меня с объёмом по группам мышц?']
@@ -26,7 +28,7 @@ export function AiChat() {
   }, [stored])
   useEffect(() => {
     if (loaded.current) void db.kv.put({ key: 'chat', value: msgs })
-    bottom.current?.scrollIntoView({ behavior: 'smooth' })
+    if (msgs.length) bottom.current?.scrollIntoView({ behavior: 'smooth' })
   }, [msgs, busy])
 
   const send = async (text: string) => {
@@ -52,36 +54,37 @@ export function AiChat() {
     if (!m.actions) return
     const problems = await applyActions(m.actions)
     setMsgs((all) => all.map((x, k) => (k === i ? { ...x, applied: true } : x)))
-    alert(problems.length ? `Применено частично:\n${problems.join('\n')}` : 'Программа обновлена')
+    void alertDialog(problems.length ? 'Применено частично' : 'Программа обновлена', problems.join('\n') || undefined)
   }
 
   return (
     <>
       <Header
         title="ИИ-тренер"
-        right={msgs.length > 0 && <Button variant="ghost" onClick={() => confirm('Очистить переписку?') && setMsgs([])}>Очистить</Button>}
+        right={msgs.length > 0 && <Button variant="ghost" onClick={async () => { if (await confirmDialog('Очистить переписку?', { ok: 'Очистить', danger: true })) setMsgs([]) }}>Очистить</Button>}
       />
-      <div className="mx-auto max-w-xl space-y-3 px-3 pb-44 pt-2">
+      <div className="stagger page-bottom mx-auto max-w-xl space-y-3 px-3 pt-1">
         {!settings.ai.apiKey && (
-          <Card className="ring-1 ring-yellow-500/50">
+          <Card className="ring-1 ring-warn/50">
             <p className="mb-2 text-sm">Для чата нужен бесплатный API-ключ Google Gemini или OpenRouter. Ключ хранится только на этом телефоне.</p>
             <Button className="w-full" onClick={() => go('/settings')}>Открыть настройки</Button>
           </Card>
         )}
         {!msgs.length && (
           <div className="space-y-2">
-            <p className="px-1 text-sm text-muted">ИИ видит твои программы, тренировки за 8 недель, рекорды и вес тела. Изменения в программе применятся только по кнопке.</p>
+            <div className="mx-auto mt-2 flex h-16 w-16 items-center justify-center rounded-full bg-accent/12 text-accent"><SparkIcon size={32} /></div>
+            <p className="px-2 pb-2 text-center text-sm text-muted">ИИ видит твои программы, тренировки за 8 недель, рекорды и вес тела. Изменения в программе применятся только по кнопке.</p>
             {QUICK.map((q) => (
-              <Button key={q} className="w-full text-left" onClick={() => send(q)}>{q}</Button>
+              <button key={q} className="tap-soft flex min-h-14 w-full items-center justify-between gap-2 rounded-2xl bg-card px-4 text-left font-medium shadow-soft" onClick={() => send(q)}>{q}<NextIcon size={18} className="shrink-0 text-muted" /></button>
             ))}
           </div>
         )}
         {msgs.map((m, i) => (
-          <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : ''}`}>
-            <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-4 py-3 ${m.role === 'user' ? 'bg-accent/90 text-black' : 'bg-card'}`}>
+          <div key={i} className={`rise flex ${m.role === 'user' ? 'justify-end' : ''}`}>
+            <div className={`max-w-[88%] whitespace-pre-wrap rounded-3xl px-4 py-3 ${m.role === 'user' ? 'rounded-br-lg bg-accent text-on-accent' : 'rounded-bl-lg bg-card shadow-soft'}`}>
               {m.text}
               {m.actions && (
-                <div className="mt-3 space-y-1 rounded-xl bg-card2 p-3 text-sm">
+                <div className="mt-3 space-y-1 rounded-2xl bg-card2 p-3 text-sm">
                   <p className="font-semibold">Предлагаемые изменения:</p>
                   {m.actions.map((a, k) => <p key={k}>• {describeAction(a)}</p>)}
                   <Button variant={m.applied ? 'secondary' : 'primary'} disabled={m.applied} className="mt-2 w-full" onClick={() => apply(i)}>
@@ -92,9 +95,14 @@ export function AiChat() {
             </div>
           </div>
         ))}
-        {busy && <p className="px-1 text-muted">Думаю…</p>}
+        {busy && (
+          <div className="rise flex w-fit items-center gap-1.5 rounded-3xl rounded-bl-lg bg-card px-5 py-4 shadow-soft" role="status">
+            <span className="sr-only">Думаю…</span>
+            {[0, 1, 2].map((i) => <span key={i} className="dot h-2 w-2 rounded-full bg-muted" style={{ animationDelay: `${i * 140}ms` }} />)}
+          </div>
+        )}
         {error && (
-          <Card className="ring-1 ring-red-500/60">
+          <Card className="ring-1 ring-danger/60">
             <p className="text-sm">{error.message}</p>
             {(error.kind === 'nokey' || error.kind === 'auth') && <Button className="mt-2 w-full" onClick={() => go('/settings')}>В настройки</Button>}
             {(error.kind === 'rate' || error.kind === 'network' || error.kind === 'other') && msgs.at(-1)?.role === 'user' && (
@@ -115,14 +123,14 @@ export function AiChat() {
       </div>
       <div className="bottom-safe fixed inset-x-0 z-30 mx-auto max-w-xl px-3">
         <form
-          className="flex gap-2 rounded-2xl bg-card2 p-2 ring-1 ring-line"
+          className="flex items-center gap-2 rounded-full border border-line bg-card p-1.5 shadow-float"
           onSubmit={(e) => {
             e.preventDefault()
             void send(input)
           }}
         >
-          <input className="h-12 flex-1 rounded-xl bg-card px-3 outline-none" placeholder="Спроси тренера…" value={input} onChange={(e) => setInput(e.target.value)} />
-          <Button variant="primary" disabled={busy || !input.trim()}>➤</Button>
+          <input className="h-12 min-w-0 flex-1 bg-transparent px-4 outline-none" placeholder="Спроси тренера…" value={input} onChange={(e) => setInput(e.target.value)} />
+          <button aria-label="Отправить" disabled={busy || !input.trim()} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-40"><SendIcon /></button>
         </form>
       </div>
     </>

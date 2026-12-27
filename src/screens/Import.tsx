@@ -3,6 +3,7 @@ import { parseCSV } from '../lib/csv'
 import { buildBodyImport, buildImport, detectPreset, IMPORT_FIELDS, isBodyCSV, type ImportField, type Mapping } from '../lib/importer'
 import { saveBodyImport, saveImport } from '../db/backup'
 import { Button, Card, Field, Header, Page, Toggle, inputCls } from '../components/ui'
+import { alertDialog } from '../components/dialog'
 import { go } from '../router'
 
 const REQUIRED: ImportField[] = ['date', 'exercise', 'reps']
@@ -35,11 +36,11 @@ export function ImportScreen() {
       <Page>
         <Card className="space-y-2 text-sm">
           <p>
-            <b>Hevy:</b> Profile → ⚙ Settings → Export &amp; Import Data → Export Workouts. Получишь CSV, выбери его ниже.
+            <b>Hevy:</b> Profile → Settings → Export &amp; Import Data → Export Workouts. Получишь CSV, выбери его ниже.
           </p>
           <p className="text-muted">Подойдёт и любой другой CSV: просто укажи, какая колонка что значит. Повторный импорт того же файла дубли не создаст.</p>
         </Card>
-        <label className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-accent font-semibold text-black">
+        <label className="tap flex min-h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-accent text-lg font-semibold text-on-accent shadow-soft">
           Выбрать CSV-файл
           <input type="file" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
         </label>
@@ -54,7 +55,7 @@ export function ImportScreen() {
                 setBusy(true)
                 const n = await saveBodyImport(body)
                 setBusy(false)
-                alert(`Добавлено записей: ${n}`)
+                void alertDialog('Готово', `Добавлено записей: ${n}`)
                 go('/stats')
               }}
             >
@@ -93,7 +94,7 @@ export function ImportScreen() {
                     setBusy(true)
                     const n = await saveImport(preview)
                     setBusy(false)
-                    alert(`Импортировано тренировок: ${n}`)
+                    void alertDialog('Готово', `Импортировано тренировок: ${n}`)
                     go('/stats')
                   }}
                 >

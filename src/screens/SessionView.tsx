@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Exercise, Session, SessionExercise, SetEntry, SetType } from '../db/types'
-import { Button, Card, Field, Header, NumField, Page, inputCls, kg, tons } from '../components/ui'
+import { Button, Card, Field, Header, IconButton, NumField, Page, Rolling, Skeleton, areaCls, inputCls, kg, tons } from '../components/ui'
+import { confirmDialog } from '../components/dialog'
+import { CloseIcon, TrophyIcon } from '../components/icons'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { fmtDate, fmtDuration } from '../lib/dates'
 import { fromInputValue, toInputValue } from '../lib/datetime'
 import { epley1RM } from '../lib/oneRm'
-import { personalRecords, sessionVolume } from '../lib/stats'
+import { personalRecords, sessionSetCount, sessionVolume } from '../lib/stats'
 import { uid } from '../lib/id'
 import { back, go } from '../router'
 
@@ -17,14 +19,22 @@ const TYPE_LABEL: Record<SetType, string> = { normal: '', warmup: 'Р', drop: '�
 
 export function SessionView({ id }: { id: number }) {
   const saved = useLiveQuery(() => db.sessions.get(id), [id])
-  const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [], new Map<number, Exercise>())
+  const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [])
   const prs = useLiveQuery(async () => personalRecords(await db.sessions.toArray()).filter((p) => p.sessionId === id), [id], [])
   const [draft, setDraft] = useState<Session | null>(null)
 
   // leave edit mode if another session is opened
-  useEffect(() => setDraft(null), [id])
+  useEffect(() => {
+    setDraft(null)
+  }, [id])
 
-  if (!saved) return <Header title="Тренировка" backBtn />
+  if (!saved || !exercises)
+    return (
+      <>
+        <Header title={saved?.dayName ?? ''} backBtn />
+        <Page><Skeleton heights={[130, 130, 110, 110]} /></Page>
+      </>
+    )
   if (draft) return <Editor draft={draft} setDraft={setDraft} exercises={exercises} onCancel={() => setDraft(null)} />
 
   const s = saved
@@ -33,15 +43,19 @@ export function SessionView({ id }: { id: number }) {
       <Header title={s.dayName ?? 'Тренировка'} backBtn right={<Button variant="ghost" onClick={() => setDraft(structuredClone(s))}>Изменить</Button>} />
       <Page>
         <Card>
-          <p>{fmtDate(s.startedAt)}{s.finishedAt ? ` · ${fmtDuration(s.finishedAt - s.startedAt)}` : ''}</p>
-          <p className="text-sm text-muted">{s.programName} · тоннаж {tons(sessionVolume(s))}</p>
-          {s.notes && <p className="mt-2 whitespace-pre-wrap text-sm">{s.notes}</p>}
+          <p className="text-sm text-muted">{fmtDate(s.startedAt)}{s.programName ? ` · ${s.programName}` : ''}</p>
+          <div className="mt-3 flex justify-between gap-2 text-xs text-muted">
+            <p><Rolling intro text={tons(sessionVolume(s))} className="block text-2xl font-bold tracking-tight text-fg" />тоннаж</p>
+            <p><Rolling intro text={String(sessionSetCount(s))} className="block text-2xl font-bold tracking-tight text-fg" />подходов</p>
+            {s.finishedAt && <p><Rolling intro text={fmtDuration(s.finishedAt - s.startedAt)} className="block text-2xl font-bold tracking-tight text-fg" />время</p>}
+          </div>
+          {s.notes && <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-card2 px-3 py-2 text-sm">{s.notes}</p>}
         </Card>
         {prs.length > 0 && (
-          <Card className="ring-1 ring-accent/60">
-            <p className="mb-1 font-semibold">🏆 Рекорды: {prs.length}</p>
+          <Card className="hero">
+            <p className="mb-2 flex items-center gap-2 text-lg font-bold tracking-tight"><TrophyIcon className="text-accent" />Рекорды: {prs.length}</p>
             {prs.map((p, i) => (
-              <p key={i} className="text-sm">
+              <p key={i} className="py-0.5 text-sm">
                 {exercises.get(p.exerciseId)?.name}: {PR_LABEL[p.kind]} {p.kind === 'reps' ? `${kg(p.weight)}×${p.reps}` : kg(p.value)} (было {kg(p.previous)})
               </p>
             ))}
@@ -49,14 +63,14 @@ export function SessionView({ id }: { id: number }) {
         )}
         {s.exercises.map((e) => (
           <Card key={e.uid} onClick={() => go(`/stats/exercise/${e.exerciseId}`)}>
-            <p className="mb-1 font-semibold">{exercises.get(e.exerciseId)?.name ?? '?'}</p>
+            <p className="mb-1 text-lg font-bold tracking-tight">{exercises.get(e.exerciseId)?.name ?? '?'}</p>
             {e.sets.map((st, i) => (
-              <p key={i} className="flex justify-between text-sm">
+              <p key={i} className="flex justify-between py-0.5 tabular-nums">
                 <span>
                   {st.type === 'warmup' ? 'Р' : st.type === 'drop' ? 'Д' : i + 1}. {kg(st.weight)} кг × {st.reps}
                   {st.rpe ? ` @${st.rpe}` : ''}
                 </span>
-                <span className="text-muted">1ПМ {kg(epley1RM(st.weight, st.reps))}</span>
+                <span className="text-sm text-muted">1ПМ {kg(epley1RM(st.weight, st.reps))}</span>
               </p>
             ))}
           </Card>
@@ -65,7 +79,7 @@ export function SessionView({ id }: { id: number }) {
           variant="danger"
           className="w-full"
           onClick={async () => {
-            if (!confirm('Удалить эту тренировку из истории?')) return
+            if (!(await confirmDialog('Удалить тренировку?', { text: 'Она исчезнет из истории и статистики.', ok: 'Удалить', danger: true }))) return
             await db.sessions.delete(id)
             back()
           }}
@@ -138,32 +152,34 @@ function Editor({ draft, setDraft, exercises, onCancel }: { draft: Session; setD
         {draft.exercises.map((ex) => (
           <Card key={ex.uid}>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <p className="font-semibold">{exercises.get(ex.exerciseId)?.name ?? '?'}</p>
+              <p className="text-lg font-bold tracking-tight">{exercises.get(ex.exerciseId)?.name ?? '?'}</p>
               <button
-                className="h-10 rounded-lg px-3 text-sm text-red-400 active:bg-card2"
-                onClick={() => confirm('Убрать упражнение из тренировки?') && setDraft({ ...draft, exercises: draft.exercises.filter((e) => e.uid !== ex.uid) })}
+                className="h-11 shrink-0 rounded-full bg-danger/12 px-4 text-sm font-semibold text-danger"
+                onClick={async () => {
+                  if (await confirmDialog('Убрать упражнение из тренировки?', { ok: 'Убрать', danger: true })) setDraft({ ...draft, exercises: draft.exercises.filter((e) => e.uid !== ex.uid) })
+                }}
               >
                 Убрать
               </button>
             </div>
-            <div className="grid grid-cols-[2rem_1fr_1fr_1fr_2.5rem] items-center gap-1.5 text-center text-xs text-muted">
-              <span>#</span><span>кг</span><span>повт</span><span>RPE</span><span />
+            <div className="grid grid-cols-[2.25rem_1.3fr_1fr_3rem_2.5rem] items-center gap-1.5 text-center text-xs text-muted">
+              <span>№</span><span>кг</span><span>повт</span><span>RPE</span><span />
             </div>
             {ex.sets.map((st, i) => (
-              <div key={i} className="mt-1.5 grid grid-cols-[2rem_1fr_1fr_1fr_2.5rem] items-center gap-1.5">
+              <div key={i} className="mt-1.5 grid grid-cols-[2.25rem_1.3fr_1fr_3rem_2.5rem] items-center gap-1.5">
                 <button
-                  className={`h-12 rounded-lg text-sm font-bold ${st.type === 'warmup' ? 'text-yellow-400' : st.type === 'drop' ? 'text-fuchsia-400' : 'text-muted'}`}
+                  className={`h-12 rounded-xl text-base font-bold ${st.type === 'warmup' ? 'bg-warn/12 text-warn' : st.type === 'drop' ? 'bg-drop/12 text-drop' : 'text-muted'}`}
                   onClick={() => updateSet(ex.uid, i, { type: NEXT_TYPE[st.type] })}
                   title="Тип подхода: обычный / разминка / дроп"
                 >
                   {TYPE_LABEL[st.type] || ex.sets.slice(0, i + 1).filter((x) => x.type === 'normal').length}
                 </button>
-                <NumField value={st.weight} onChange={(v) => updateSet(ex.uid, i, { weight: v ?? 0 })} />
-                <NumField value={st.reps} step="int" onChange={(v) => updateSet(ex.uid, i, { reps: v ?? 0 })} />
+                <NumField big value={st.weight} onChange={(v) => updateSet(ex.uid, i, { weight: v ?? 0 })} />
+                <NumField big value={st.reps} step="int" onChange={(v) => updateSet(ex.uid, i, { reps: v ?? 0 })} />
                 <NumField value={st.rpe ?? null} allowEmpty onChange={(v) => updateSet(ex.uid, i, { rpe: v })} placeholder="—" className="text-muted" />
-                <button className="h-12 rounded-lg text-lg text-red-400 active:bg-card2" aria-label="Удалить подход" onClick={() => updateEx(ex.uid, (e) => ({ ...e, sets: e.sets.filter((_, k) => k !== i) }))}>
-                  ✕
-                </button>
+                <IconButton label="Удалить подход" className="h-12 w-10 text-danger" onClick={() => updateEx(ex.uid, (e) => ({ ...e, sets: e.sets.filter((_, k) => k !== i) }))}>
+                  <CloseIcon size={20} />
+                </IconButton>
               </div>
             ))}
             <Button
@@ -180,7 +196,7 @@ function Editor({ draft, setDraft, exercises, onCancel }: { draft: Session; setD
 
         <Button className="w-full" onClick={() => setPicker(true)}>+ Добавить упражнение</Button>
         <textarea
-          className="min-h-24 w-full rounded-xl bg-card p-3 outline-none focus:ring-2 focus:ring-accent"
+          className={`${areaCls} bg-card! shadow-soft`}
           placeholder="Заметка к тренировке"
           value={draft.notes}
           onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
