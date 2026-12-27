@@ -2,7 +2,9 @@ import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { EQUIPMENT_LABELS, MUSCLE_LABELS, type Equipment, type Exercise, type MuscleGroup } from '../db/types'
-import { Button, Card, Field, Header, NumField, Page, Sheet, inputCls } from '../components/ui'
+import { Button, Card, Empty, Field, Header, IconButton, NumField, Page, Sheet, Skeleton, areaCls, inputCls } from '../components/ui'
+import { alertDialog, confirmDialog } from '../components/dialog'
+import { DumbbellIcon, PlusIcon } from '../components/icons'
 import { go } from '../router'
 import { cloudEnabled } from '../cloud/config'
 import { getCloud, syncQuietly, useCloud } from '../cloud/cloud'
@@ -12,12 +14,12 @@ import { pushSharedFields } from '../cloud/sync'
 const EMPTY: Exercise = { name: '', muscle: 'chest', equipment: 'machine', notes: '', restSec: 90, sets: 3, repMin: 8, repMax: 12, weightStep: 2.5 }
 
 export function ExercisesScreen() {
-  const all = useLiveQuery(() => db.exercises.toArray(), [], [])
+  const all = useLiveQuery(() => db.exercises.toArray(), [])
   const [q, setQ] = useState('')
   const [edit, setEdit] = useState<Exercise | null>(null)
   const groups = useMemo(() => {
     const m = new Map<MuscleGroup, Exercise[]>()
-    for (const e of all.filter((x) => x.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
+    for (const e of (all ?? []).filter((x) => x.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name, 'ru'))) {
       m.set(e.muscle, [...(m.get(e.muscle) ?? []), e])
     }
     return m
@@ -25,18 +27,20 @@ export function ExercisesScreen() {
 
   return (
     <>
-      <Header title="Упражнения" backBtn right={<Button variant="primary" onClick={() => setEdit({ ...EMPTY })}>+</Button>} />
+      <Header title="Упражнения" backBtn right={<IconButton label="Новое упражнение" className="bg-accent text-on-accent" onClick={() => setEdit({ ...EMPTY })}><PlusIcon /></IconButton>} />
       <Page>
-        <input className={inputCls} placeholder="Поиск…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={`${inputCls} bg-card! shadow-soft`} placeholder="Поиск…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button variant="primary" className="w-full" onClick={() => setEdit({ ...EMPTY })}>+ Своё упражнение</Button>
+        {!all && <Skeleton heights={[200, 260]} />}
+        {all && !groups.size && <Empty icon={<DumbbellIcon size={30} />} title="Ничего не нашлось">Создай своё кнопкой выше.</Empty>}
         {(Object.keys(MUSCLE_LABELS) as MuscleGroup[]).filter((m) => groups.has(m)).map((m) => (
           <div key={m}>
-            <h2 className="px-1 pb-1 pt-3 text-sm font-semibold uppercase text-muted">{MUSCLE_LABELS[m]}</h2>
-            <Card className="divide-y divide-line p-0">
+            <h2 className="px-1 pt-3 pb-2 text-lg font-bold tracking-tight">{MUSCLE_LABELS[m]}</h2>
+            <Card className="divide-y divide-line overflow-hidden p-0">
               {groups.get(m)!.map((e) => (
-                <button key={e.id} className="flex min-h-14 w-full items-center justify-between px-4 text-left active:bg-card2" onClick={() => setEdit(e)}>
+                <button key={e.id} className="tap-soft flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left" onClick={() => setEdit(e)}>
                   <span>{e.name}</span>
-                  <span className="text-sm text-muted">{e.sets}×{e.repMin}–{e.repMax}</span>
+                  <span className="shrink-0 text-sm text-muted tabular-nums">{e.sets}×{e.repMin}–{e.repMax}</span>
                 </button>
               ))}
             </Card>
@@ -58,11 +62,11 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
     0,
   )
   const save = async () => {
-    if (!v.name.trim()) return alert('Введи название')
-    if (v.repMin > v.repMax) return alert('Минимум повторов больше максимума')
+    if (!v.name.trim()) return alertDialog('Введи название')
+    if (v.repMin > v.repMax) return alertDialog('Минимум повторов больше максимума')
     const name = v.name.trim()
     const dup = await db.exercises.where('name').equalsIgnoreCase(name).first()
-    if (dup && dup.id !== v.id) return alert('Упражнение с таким названием уже есть')
+    if (dup && dup.id !== v.id) return alertDialog('Упражнение с таким названием уже есть')
     const role = getCloud().role
     // new exercise by an owner/admin goes to the shared library (published right away when online)
     const toSave = { ...v, name, ...(!v.id && cloudEnabled && role ? { pendingShare: true } : {}) }
@@ -96,7 +100,7 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
         <Field label="Шаг веса, кг"><NumField value={v.weightStep} onChange={(n) => setV({ ...v, weightStep: n ?? 0 })} /></Field>
       </div>
       <Field label="Заметка (видна во время тренировки)">
-        <textarea className="min-h-20 w-full rounded-lg bg-card2 p-3 outline-none focus:ring-2 focus:ring-accent" value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} placeholder="например: хват уже, сиденье на 4" />
+        <textarea className={areaCls} value={v.notes} onChange={(e) => setV({ ...v, notes: e.target.value })} placeholder="например: хват уже, сиденье на 4" />
       </Field>
       <Button variant="primary" className="w-full" onClick={save}>Сохранить</Button>
       {ex.id && <Button className="w-full" onClick={() => go(`/stats/exercise/${ex.id}`)}>Статистика</Button>}
@@ -107,12 +111,12 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
           disabled={used > 0 || locked}
           onClick={async () => {
             const shared = cloudEnabled && !!ex.sharedId
-            if (!confirm(shared ? 'Удалить упражнение из общей базы у ВСЕХ?' : 'Удалить упражнение?')) return
+            if (!(await confirmDialog(shared ? 'Удалить упражнение из общей базы у ВСЕХ?' : 'Удалить упражнение?', { ok: 'Удалить', danger: true }))) return
             if (shared) {
               try {
                 await supabaseRemote.remove(ex.sharedId!)
               } catch (e) {
-                return alert(`Не удалось удалить в облаке: ${(e as Error).message}`)
+                return alertDialog('Не удалось удалить в облаке', (e as Error).message)
               }
             }
             await db.exercises.delete(ex.id!)

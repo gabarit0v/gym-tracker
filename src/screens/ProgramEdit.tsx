@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Exercise, Program, ProgramDay, ProgramExercise } from '../db/types'
-import { Button, Card, Field, Header, NumField, Page, Sheet, Toggle, inputCls } from '../components/ui'
+import { Button, Card, Chip, Field, Header, IconButton, NumField, Page, Sheet, Skeleton, Toggle, inputCls } from '../components/ui'
+import { confirmDialog } from '../components/dialog'
+import { DownIcon, PlayIcon, UpIcon } from '../components/icons'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { uid } from '../lib/id'
 import { startWorkout } from '../db/workout'
@@ -13,7 +15,7 @@ const LETTERS = ['', 'A', 'B', 'C', 'D']
 export function ProgramEdit({ id }: { id: number }) {
   const [p, setP] = useState<Program | null>(null)
   const loaded = useRef(false)
-  const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [], new Map<number, Exercise>())
+  const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [])
   const [pickFor, setPickFor] = useState<string | null>(null)
   const [edit, setEdit] = useState<{ dayId: string; pe: ProgramExercise } | null>(null)
 
@@ -27,7 +29,13 @@ export function ProgramEdit({ id }: { id: number }) {
     if (loaded.current && p) void db.programs.put(p)
   }, [p])
 
-  if (!p) return <Header title="Программа" backBtn />
+  if (!p || !exercises)
+    return (
+      <>
+        <Header title={p?.name ?? ''} backBtn />
+        <Page><Skeleton heights={[150, 320, 320]} /></Page>
+      </>
+    )
 
   const setDay = (dayId: string, f: (d: ProgramDay) => ProgramDay) => setP({ ...p, days: p.days.map((d) => (d.id === dayId ? f(d) : d)) })
   const moveIn = <T,>(arr: T[], i: number, dir: -1 | 1) => {
@@ -41,7 +49,7 @@ export function ProgramEdit({ id }: { id: number }) {
   return (
     <>
       <Header title={p.name} backBtn />
-      <Page>
+      <Page flip={p.days.map((d) => `${d.id}:${d.exercises.map((e) => e.uid).join('.')}`).join()}>
         <Card className="space-y-2">
           <Field label="Название">
             <input className={inputCls} value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} />
@@ -50,29 +58,29 @@ export function ProgramEdit({ id }: { id: number }) {
         </Card>
 
         {p.days.map((d, di) => (
-          <Card key={d.id} className="space-y-2">
-            <div className="flex items-center gap-2">
-              <input className={`${inputCls} font-semibold`} value={d.name} onChange={(e) => setDay(d.id, (x) => ({ ...x, name: e.target.value }))} />
-              <button className="h-12 w-10 text-muted disabled:opacity-20" disabled={di === 0} onClick={() => setP({ ...p, days: moveIn(p.days, di, -1) })}>▲</button>
-              <button className="h-12 w-10 text-muted disabled:opacity-20" disabled={di === p.days.length - 1} onClick={() => setP({ ...p, days: moveIn(p.days, di, 1) })}>▼</button>
+          <Card key={d.id} flip={d.id} className="space-y-2">
+            <div className="flex items-center">
+              <input className={`${inputCls} mr-1 text-lg font-bold`} value={d.name} onChange={(e) => setDay(d.id, (x) => ({ ...x, name: e.target.value }))} />
+              <IconButton label="День выше" className="text-muted" disabled={di === 0} onClick={() => setP({ ...p, days: moveIn(p.days, di, -1) })}><UpIcon /></IconButton>
+              <IconButton label="День ниже" className="text-muted" disabled={di === p.days.length - 1} onClick={() => setP({ ...p, days: moveIn(p.days, di, 1) })}><DownIcon /></IconButton>
             </div>
             {d.exercises.map((pe, i) => {
               const ex = exercises.get(pe.exerciseId)
               return (
-                <div key={pe.uid} className="flex items-center gap-2 rounded-lg bg-card2 px-3 py-2">
-                  <button className="flex-1 text-left" onClick={() => setEdit({ dayId: d.id, pe })}>
-                    <p>
-                      {pe.superset && <span className="mr-1 rounded bg-sky-500/20 px-1.5 text-xs text-sky-300">{pe.superset}</span>}
+                <div key={pe.uid} data-flip={pe.uid} className="flex items-center gap-1 rounded-2xl bg-card2 py-1 pr-1 pl-3">
+                  <button className="tap-soft min-h-13 min-w-0 flex-1 text-left" onClick={() => setEdit({ dayId: d.id, pe })}>
+                    <p className="font-medium">
+                      {pe.superset && <span className="mr-1.5 rounded-md bg-accent px-1.5 text-xs font-bold text-on-accent">{pe.superset}</span>}
                       {ex?.name ?? '?'}
-                      {pe.dropset && <span className="ml-1 text-xs text-fuchsia-300">+дроп</span>}
+                      {pe.dropset && <span className="ml-1 text-xs font-semibold text-drop">+дроп</span>}
                     </p>
                     <p className="text-sm text-muted">
                       {pe.sets ?? ex?.sets}×{pe.repMin ?? ex?.repMin}–{pe.repMax ?? ex?.repMax} · отдых {pe.restSec ?? ex?.restSec}с
                     </p>
                   </button>
-                  <div className="flex flex-col">
-                    <button className="h-7 w-8 text-muted disabled:opacity-20" disabled={i === 0} onClick={() => setDay(d.id, (x) => ({ ...x, exercises: moveIn(x.exercises, i, -1) }))}>▲</button>
-                    <button className="h-7 w-8 text-muted disabled:opacity-20" disabled={i === d.exercises.length - 1} onClick={() => setDay(d.id, (x) => ({ ...x, exercises: moveIn(x.exercises, i, 1) }))}>▼</button>
+                  <div className="flex">
+                    <button aria-label="Выше" className="flex h-12 w-9 items-center justify-center text-muted disabled:opacity-25" disabled={i === 0} onClick={() => setDay(d.id, (x) => ({ ...x, exercises: moveIn(x.exercises, i, -1) }))}><UpIcon size={20} /></button>
+                    <button aria-label="Ниже" className="flex h-12 w-9 items-center justify-center text-muted disabled:opacity-25" disabled={i === d.exercises.length - 1} onClick={() => setDay(d.id, (x) => ({ ...x, exercises: moveIn(x.exercises, i, 1) }))}><DownIcon size={20} /></button>
                   </div>
                 </div>
               )
@@ -81,19 +89,22 @@ export function ProgramEdit({ id }: { id: number }) {
               <Button className="flex-1" onClick={() => setPickFor(d.id)}>+ Упражнение</Button>
               <Button
                 variant="primary"
+                className="flex items-center gap-1.5"
                 onClick={async () => {
                   await db.programs.put(p)
                   await startWorkout(p.id, d.id)
                   go('/workout')
                 }}
               >
-                Начать
+                <PlayIcon size={18} /> Начать
               </Button>
             </div>
             <Button
               variant="ghost"
-              className="w-full text-sm"
-              onClick={() => confirm(`Удалить день «${d.name}»?`) && setP({ ...p, days: p.days.filter((x) => x.id !== d.id) })}
+              className="w-full text-sm text-danger!"
+              onClick={async () => {
+                if (await confirmDialog(`Удалить день «${d.name}»?`, { ok: 'Удалить', danger: true })) setP({ ...p, days: p.days.filter((x) => x.id !== d.id) })
+              }}
             >
               Удалить день
             </Button>
@@ -118,7 +129,7 @@ export function ProgramEdit({ id }: { id: number }) {
           variant="danger"
           className="w-full"
           onClick={async () => {
-            if (!confirm('Удалить программу? История тренировок останется.')) return
+            if (!(await confirmDialog('Удалить программу?', { text: 'История тренировок останется.', ok: 'Удалить', danger: true }))) return
             loaded.current = false
             await db.programs.delete(p.id!)
             back()
@@ -164,9 +175,9 @@ function OverrideSheet({ ex, pe, onClose, onSave, onRemove }: { ex?: Exercise; p
       <Field label="Суперсет (одна буква у упражнений подряд = суперсет)">
         <div className="flex gap-2">
           {LETTERS.map((l) => (
-            <button key={l} onClick={() => setV({ ...v, superset: l || undefined })} className={`h-12 flex-1 rounded-lg ${(v.superset ?? '') === l ? 'bg-accent text-black' : 'bg-card2'}`}>
+            <Chip key={l} on={(v.superset ?? '') === l} onClick={() => setV({ ...v, superset: l || undefined })} className="flex-1 px-0!">
               {l || 'нет'}
-            </button>
+            </Chip>
           ))}
         </div>
       </Field>
