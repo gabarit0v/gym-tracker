@@ -2,8 +2,9 @@
 
 /* ---------- Colors ----------
    Every color in the app comes from these variables. A theme only overrides them.
-   on-*  = text placed on top of that fill. Contrast is checked in src/theme/themes.test.ts. */
-@theme {
+   on-*  = text placed on top of that fill. Contrast is checked in src/theme/themes.test.ts.
+   static = keep every variable: some are used only from code (chart colors). */
+@theme static {
   /* graphite: the default dark theme */
   --color-bg: #0b0d10;
   --color-card: #15181d;
@@ -35,6 +36,11 @@
   --color-series-7: #9887ef;
   --color-series-8: #eb6263;
   --color-series-other: #7b8494;
+
+  /* calendar: rest day, one workout, several */
+  --color-heat-0: var(--color-card2);
+  --color-heat-1: color-mix(in srgb, var(--color-accent) 80%, var(--color-card));
+  --color-heat-2: color-mix(in srgb, var(--color-accent) 55%, var(--color-fg));
 
   /* real plate colors, the same in all themes */
   --color-plate-25: #cf2a2a;
@@ -94,8 +100,8 @@
   --color-series-7: #6a4ce2;
   --color-series-8: #ec4647;
   --color-series-other: #8b93a0;
-  --shadow-soft: 0 1px 2px rgb(40 30 20 / 0.05), 0 8px 24px -12px rgb(40 30 20 / 0.16);
-  --shadow-float: 0 2px 6px rgb(40 30 20 / 0.08), 0 16px 40px -12px rgb(40 30 20 / 0.3);
+  --shadow-soft: 0 1px 2px rgb(40 30 20 / 0.04), 0 10px 30px -18px rgb(40 30 20 / 0.14);
+  --shadow-float: 0 1px 4px rgb(40 30 20 / 0.08), 0 14px 36px -14px rgb(40 30 20 / 0.28);
 }
 [data-theme='sand'] {
   --color-bg: #f6f1e8;
@@ -194,6 +200,9 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-app
     backdrop-filter: blur(20px) saturate(1.6);
   }
 }
+/* the main card on the home screen: a soft light in the accent color */
+.hero { background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 70%) var(--color-card); }
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 

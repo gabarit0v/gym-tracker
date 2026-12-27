@@ -17,7 +17,7 @@ const block = (selector: string): Vars => {
 const vars = (id: ThemeId, accent: AccentId): Vars => {
   const scheme = THEMES.find((t) => t.id === id)!.scheme
   return {
-    ...block('@theme'),
+    ...block('@theme static'),
     ...block(`[data-scheme='${scheme}']`),
     ...block(`[data-theme='${id}']`),
     ...(accent === 'auto' ? {} : { ...block(`[data-scheme='${scheme}']:not([data-accent='auto'])`), ...block(`[data-scheme='${scheme}'][data-accent='${accent}']`) }),
@@ -58,6 +58,9 @@ describe('contrast (WCAG AA, 4.5:1 for text)', () => {
 })
 
 describe('theme list', () => {
+  it('chart colors are kept in the build even though only code uses them', () => {
+    expect(css).toContain('@theme static {')
+  })
   it('status bar color equals the page background in CSS and index.html', () => {
     for (const t of THEMES) {
       expect(vars(t.id, 'auto').bg).toBe(t.bg)

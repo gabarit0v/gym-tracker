@@ -2,8 +2,9 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { MUSCLE_LABELS, type Exercise, type MuscleGroup, type Session } from '../db/types'
-import { Card, Header, Page, Segmented, kg, tons } from '../components/ui'
-import { StackedBars } from '../components/charts'
+import { Card, Empty, Header, Page, Rolling, Segmented, Skeleton, kg, tons } from '../components/ui'
+import { StackedBars, seriesColor } from '../components/charts'
+import { ChartIcon, NextIcon, TrophyIcon } from '../components/icons'
 import { Heatmap } from '../components/Heatmap'
 import { exerciseHistory, pctChange, periodTotals, personalRecords, tonnageBuckets, trainingDays } from '../lib/stats'
 import { DAY, fmtDate, fmtDuration, weekStart } from '../lib/dates'
@@ -15,8 +16,8 @@ const PR_LABEL = { weight: 'Новый вес', e1rm: 'Новый 1ПМ', reps: 
 
 export function StatsScreen() {
   const [tab, setTab] = useState<Tab>((sessionStorage.getItem('statsTab') as Tab) ?? 'overview')
-  const sessions = useLiveQuery(() => db.sessions.where('status').equals('done').toArray(), [], [])
-  const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [], new Map<number, Exercise>())
+  const sessions = useLiveQuery(() => db.sessions.where('status').equals('done').toArray(), [])
+  const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [])
   const change = (t: Tab) => {
     sessionStorage.setItem('statsTab', t)
     setTab(t)
@@ -26,10 +27,20 @@ export function StatsScreen() {
       <Header title="Статистика" />
       <Page>
         <Segmented value={tab} onChange={change} options={[['overview', 'Обзор'], ['exercises', 'Упражн.'], ['prs', 'Рекорды'], ['body', 'Тело']]} />
-        {tab === 'overview' && <Overview sessions={sessions} exercises={exercises} />}
-        {tab === 'exercises' && <ExerciseList sessions={sessions} exercises={exercises} />}
-        {tab === 'prs' && <PRFeed sessions={sessions} exercises={exercises} />}
-        {tab === 'body' && <BodyScreen />}
+        {/* key: switching a tab replays the appearance of its cards */}
+        <div key={tab} className="rise space-y-3">
+          {tab === 'body' ? (
+            <BodyScreen />
+          ) : !sessions || !exercises ? (
+            <Skeleton heights={[48, 110, 110, 180, 300]} />
+          ) : tab === 'overview' ? (
+            <Overview sessions={sessions} exercises={exercises} />
+          ) : tab === 'exercises' ? (
+            <ExerciseList sessions={sessions} exercises={exercises} />
+          ) : (
+            <PRFeed sessions={sessions} exercises={exercises} />
+          )}
+        </div>
       </Page>
     </>
   )
@@ -49,7 +60,7 @@ function Delta({ cur, prev, invert }: { cur: number; prev: number; invert?: bool
   const d = pctChange(cur, prev)
   if (d === null) return null
   const good = invert ? d <= 0 : d >= 0
-  return <span className={`text-xs font-semibold ${d === 0 ? 'text-muted' : good ? 'text-ok' : 'text-red-400'}`}>{d > 0 ? '▲' : d < 0 ? '▼' : '='} {Math.abs(d)}%</span>
+  return <span className={`text-xs font-semibold ${d === 0 ? 'text-muted' : good ? 'text-ok' : 'text-danger'}`}>{d > 0 ? '▲' : d < 0 ? '▼' : '='} {Math.abs(d)}%</span>
 }
 
 function Overview({ sessions, exercises }: P) {
@@ -108,17 +119,21 @@ function Overview({ sessions, exercises }: P) {
         <Stat label="Средняя тренировка" value={cur.avgMs ? fmtDuration(cur.avgMs) : '—'} delta={prev && prev.avgMs > 0 && cur.avgMs > 0 ? <Delta cur={cur.avgMs} prev={prev.avgMs} invert /> : null} />
       </div>
       <Card>
-        <p className="mb-2 font-semibold">Календарь тренировок</p>
+        <p className="mb-3 text-lg font-bold tracking-tight">Календарь тренировок</p>
         <Heatmap days={days} weeks={spanWeeks} />
       </Card>
       <Card>
-        <p className="font-semibold">Тоннаж по {unit === 'week' ? 'неделям' : 'месяцам'}</p>
+        <p className="text-lg font-bold tracking-tight">Тоннаж по {unit === 'week' ? 'неделям' : 'месяцам'}</p>
         <p className="mb-2 text-sm text-muted">Без разминочных подходов. {unit === 'week' ? 'Эта неделя' : 'Этот месяц'}: {tons(last?.total ?? 0)}.</p>
         <StackedBars data={data} keys={keys} labels={labels} unit={unit} />
         {last && last.total > 0 && (
-          <div className="mt-2 space-y-1 text-sm">
+          <div className="mt-3 space-y-1.5 text-sm">
             {Object.entries(last.byMuscle).sort((a, b) => b[1] - a[1]).map(([m, v]) => (
-              <div key={m} className="flex justify-between"><span className="text-muted">{MUSCLE_LABELS[m as MuscleGroup]}</span><span>{tons(v)}</span></div>
+              <div key={m} className="flex items-center gap-2">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: seriesColor(keys, m) }} />
+                <span className="flex-1 text-muted">{MUSCLE_LABELS[m as MuscleGroup]}</span>
+                <span className="font-medium tabular-nums">{tons(v)}</span>
+              </div>
             ))}
           </div>
         )}
@@ -130,7 +145,7 @@ function Overview({ sessions, exercises }: P) {
 const Stat = ({ label, value, delta, sub }: { label: string; value: string; delta?: ReactNode; sub?: string }) => (
   <Card>
     <p className="text-sm text-muted">{label}</p>
-    <p className="text-2xl font-bold">{value}</p>
+    <p className="my-0.5"><Rolling intro text={value} className="text-2xl font-bold tracking-tight" /></p>
     <p className="min-h-4 text-xs text-muted">
       {delta}
       {delta && sub ? ' · ' : ''}
@@ -149,19 +164,20 @@ function ExerciseList({ sessions, exercises }: P) {
       .filter((r) => r.h.length)
       .sort((a, b) => b.last!.date - a.last!.date)
   }, [sessions, exercises])
-  if (!rows.length) return <Card>Пока нет данных. Заверши первую тренировку.</Card>
+  if (!rows.length) return <Empty icon={<ChartIcon size={30} />} title="Пока нет данных">Заверши первую тренировку, и здесь появится прогресс по упражнениям.</Empty>
   return (
-    <Card className="divide-y divide-line p-0">
+    <Card className="divide-y divide-line overflow-hidden p-0">
       {rows.map(({ e, h, last }) => (
-        <button key={e.id} className="flex min-h-16 w-full items-center justify-between px-4 text-left active:bg-card2" onClick={() => go(`/stats/exercise/${e.id}`)}>
-          <div>
-            <p>{e.name}</p>
+        <button key={e.id} className="tap-soft flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left" onClick={() => go(`/stats/exercise/${e.id}`)}>
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">{e.name}</p>
             <p className="text-sm text-muted">{h.length} трен. · последняя {fmtDate(last!.date)}</p>
           </div>
-          <div className="text-right">
-            <p className="font-semibold">{kg(Math.max(...h.map((x) => x.bestWeight)))} кг</p>
+          <div className="shrink-0 text-right">
+            <p className="font-bold tabular-nums">{kg(Math.max(...h.map((x) => x.bestWeight)))} кг</p>
             <p className="text-xs text-muted">1ПМ {kg(Math.max(...h.map((x) => x.e1rm)))}</p>
           </div>
+          <NextIcon size={18} className="shrink-0 text-muted" />
         </button>
       ))}
     </Card>
@@ -170,12 +186,14 @@ function ExerciseList({ sessions, exercises }: P) {
 
 function PRFeed({ sessions, exercises }: P) {
   const prs = useMemo(() => personalRecords(sessions), [sessions])
-  if (!prs.length) return <Card>Рекорды появятся, когда побьёшь прошлые результаты.</Card>
+  if (!prs.length) return <Empty icon={<TrophyIcon size={30} />} title="Рекордов пока нет">Они появятся, когда побьёшь прошлые результаты.</Empty>
   return (
     <>
       {prs.slice(0, 200).map((p, i) => (
-        <Card key={i} onClick={() => go(`/history/${p.sessionId}`)}>
-          <div className="flex justify-between text-sm text-muted">
+        <Card key={i} onClick={() => go(`/history/${p.sessionId}`)} className="flex items-center gap-3">
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-accent/12 text-accent"><TrophyIcon /></span>
+          <div className="min-w-0 flex-1">
+          <div className="flex justify-between gap-2 text-sm text-muted">
             <span>{PR_LABEL[p.kind]}</span>
             <span>{fmtDate(p.date)}</span>
           </div>
@@ -184,6 +202,7 @@ function PRFeed({ sessions, exercises }: P) {
             {p.kind === 'e1rm' ? `${kg(p.value)} кг (${kg(p.weight)}×${p.reps})` : p.kind === 'weight' ? `${kg(p.weight)} кг × ${p.reps}` : `${kg(p.weight)} кг × ${p.reps}`}
             <span className="text-sm text-muted"> · было {p.kind === 'reps' ? `${p.previous} повт` : `${kg(p.previous)} кг`}</span>
           </p>
+          </div>
         </Card>
       ))}
     </>

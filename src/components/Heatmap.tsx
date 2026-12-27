@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { dayKey, DAY, weekStart } from '../lib/dates'
+import { Reveal } from './charts'
 
-const LEVELS = ['#1d2128', '#1e4a7a', '#2a6cb5', '#338ced', '#7cb6f5']
+// rest day, one workout, two or more
+const LEVELS = ['var(--color-heat-0)', 'var(--color-heat-1)', 'var(--color-heat-2)']
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
 
 /** GitHub-style calendar: columns are weeks (Mon..Sun), last `weeks` weeks. */
@@ -27,15 +29,16 @@ export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks
   const gap = 3
   return (
     <div>
-      <div ref={scroller} className="overflow-x-auto">
+      <Reveal id={String(weeks)}>
+      <div ref={scroller} className="no-scrollbar overflow-x-auto">
         <svg width={weeks * (cell + gap) + 20} height={7 * (cell + gap) + 18} className="block">
           {cols.map((col, w) =>
             col[0].date.getDate() <= 7 ? (
-              <text key={`m${w}`} x={20 + w * (cell + gap)} y={10} fill="#9aa3b2" fontSize={10}>{MONTHS[col[0].date.getMonth()]}</text>
+              <text key={`m${w}`} x={20 + w * (cell + gap)} y={10} fill="var(--color-muted)" fontSize={10}>{MONTHS[col[0].date.getMonth()]}</text>
             ) : null,
           )}
           {['пн', 'ср', 'пт'].map((l, i) => (
-            <text key={l} x={0} y={18 + (i * 2) * (cell + gap) + 11} fill="#9aa3b2" fontSize={9}>{l}</text>
+            <text key={l} x={0} y={18 + (i * 2) * (cell + gap) + 11} fill="var(--color-muted)" fontSize={9}>{l}</text>
           ))}
           {cols.map((col, w) =>
             col.map(({ key }, d) => {
@@ -48,9 +51,10 @@ export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks
                   y={16 + d * (cell + gap)}
                   width={cell}
                   height={cell}
-                  rx={3}
-                  fill={LEVELS[n === 0 ? 0 : n === 1 ? 3 : 4]}
-                  stroke={sel === key ? '#fff' : 'none'}
+                  rx={4}
+                  fill={LEVELS[Math.min(n, 2)]}
+                  stroke={sel === key ? 'var(--color-fg)' : 'none'}
+                  strokeWidth={2}
                   onClick={() => setSel(key)}
                 >
                   <title>{`${key}: ${n ? 'тренировка' : 'отдых'}`}</title>
@@ -60,6 +64,7 @@ export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks
           )}
         </svg>
       </div>
+      </Reveal>
       <p className="mt-1 h-5 text-sm text-muted">{sel ? `${sel.split('-').reverse().join('.')}: ${days.get(sel) ? `тренировок ${days.get(sel)}` : 'отдых'}` : 'Тапни по клетке, чтобы увидеть дату'}</p>
     </div>
   )

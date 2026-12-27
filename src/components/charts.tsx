@@ -1,42 +1,76 @@
+import type { ReactNode } from 'react'
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fmtShort } from '../lib/dates'
 
-// Dark-mode categorical palette, fixed order (validated set from the dataviz guidelines)
-export const SERIES = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263']
-export const OTHER = '#6b7280'
-const AXIS = { stroke: '#9aa3b2', fontSize: 12 }
+// Categorical palette in a fixed order, with separate steps for dark and light themes (see index.css)
+export const SERIES = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--color-series-${n})`)
+export const OTHER = 'var(--color-series-other)'
+export const seriesColor = (keys: string[], key: string) => (keys.includes(key) && key !== 'rest' ? SERIES[keys.indexOf(key) % SERIES.length] : OTHER)
+
+const GRID = 'var(--color-line)'
+const AXIS = { fill: 'var(--color-muted)', fontSize: 12 }
 const TOOLTIP = {
-  contentStyle: { background: '#1d2128', border: '1px solid #2a2f38', borderRadius: 12, color: '#eef1f5' },
-  labelStyle: { color: '#9aa3b2' },
+  contentStyle: { background: 'var(--color-card)', border: '1px solid var(--color-line)', borderRadius: 16, color: 'var(--color-fg)', boxShadow: 'var(--shadow-float)' },
+  labelStyle: { color: 'var(--color-muted)' },
+  itemStyle: { color: 'var(--color-fg)' },
+  isAnimationActive: false,
 }
 
-export function LineSeries({ data, dataKey, unit = '', color = SERIES[0], height = 200 }: { data: { date: number; [k: string]: number }[]; dataKey: string; unit?: string; color?: string; height?: number }) {
+/**
+ * Draws a chart in smoothly: a curtain in the card color slides off it.
+ * The chart itself is painted once, which is much cheaper than animating every point.
+ * Change `id` to play it again.
+ */
+export function Reveal({ id, from = 'left', children }: { id?: string; from?: 'left' | 'bottom'; children: ReactNode }) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
-        <CartesianGrid stroke="#2a2f38" vertical={false} />
-        <XAxis dataKey="date" tickFormatter={fmtShort} tick={AXIS} stroke="#2a2f38" minTickGap={24} />
-        <YAxis tick={AXIS} stroke="#2a2f38" domain={['auto', 'auto']} width={48} />
-        <Tooltip {...TOOLTIP} labelFormatter={(v) => fmtShort(Number(v))} formatter={(v) => [`${v}${unit}`, '']} />
-        <Line type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} dot={{ r: 4, fill: color, stroke: '#15181d', strokeWidth: 2 }} activeDot={{ r: 6 }} connectNulls isAnimationActive={false} />
-      </LineChart>
-    </ResponsiveContainer>
+    <div className="relative">
+      {children}
+      <div key={id} aria-hidden="true" className={`pointer-events-none absolute inset-0 bg-card ${from === 'left' ? 'wipe-x' : 'wipe-y'}`} />
+    </div>
+  )
+}
+
+export function LineSeries({ data, dataKey, unit = '', color = SERIES[0], height = 200, id }: { data: { date: number; [k: string]: number }[]; dataKey: string; unit?: string; color?: string; height?: number; id?: string }) {
+  return (
+    <Reveal id={id}>
+      <ResponsiveContainer width="100%" height={height}>
+        <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -6 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="date" tickFormatter={fmtShort} tick={AXIS} stroke={GRID} minTickGap={24} />
+          <YAxis tick={AXIS} stroke={GRID} domain={['auto', 'auto']} width={48} />
+          <Tooltip {...TOOLTIP} cursor={{ stroke: GRID }} labelFormatter={(v) => fmtShort(Number(v))} formatter={(v) => [`${v}${unit}`, '']} />
+          <Line
+            type="monotone"
+            dataKey={dataKey}
+            stroke={color}
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            dot={data.length <= 40 && { r: 4, fill: color, stroke: 'var(--color-card)', strokeWidth: 2 }}
+            activeDot={{ r: 6, stroke: 'var(--color-card)', strokeWidth: 2 }}
+            connectNulls
+            isAnimationActive={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </Reveal>
   )
 }
 
 export function StackedBars({ data, keys, labels, unit = 'week', height = 240 }: { data: Record<string, number>[]; keys: string[]; labels: Record<string, string>; unit?: 'week' | 'month'; height?: number }) {
   return (
-    <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-        <CartesianGrid stroke="#2a2f38" vertical={false} />
-        <XAxis dataKey="week" tickFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' }) : fmtShort(Number(v)))} tick={AXIS} stroke="#2a2f38" minTickGap={16} />
-        <YAxis tick={AXIS} stroke="#2a2f38" width={48} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}т` : v)} />
-        <Tooltip {...TOOLTIP} cursor={{ fill: '#ffffff10' }} labelFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : `Неделя с ${fmtShort(Number(v))}`)} formatter={(v, n) => [`${Math.round(Number(v))} кг`, labels[String(n)] ?? n]} />
-        <Legend formatter={(v) => <span style={{ color: '#9aa3b2', fontSize: 12 }}>{labels[v] ?? v}</span>} />
-        {keys.map((k, i) => (
-          <Bar key={k} dataKey={k} stackId="a" fill={k === 'rest' ? OTHER : SERIES[i % SERIES.length]} stroke="#15181d" strokeWidth={1} radius={i === keys.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
-        ))}
-      </BarChart>
-    </ResponsiveContainer>
+    <Reveal from="bottom" id={`${unit}${data.length}`}>
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="week" tickFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' }) : fmtShort(Number(v)))} tick={AXIS} stroke={GRID} minTickGap={16} />
+          <YAxis tick={AXIS} stroke={GRID} width={48} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}т` : v)} />
+          <Tooltip {...TOOLTIP} cursor={{ fill: 'var(--color-fg)', opacity: 0.06 }} labelFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : `Неделя с ${fmtShort(Number(v))}`)} formatter={(v, n) => [`${Math.round(Number(v))} кг`, labels[String(n)] ?? n]} />
+          <Legend iconType="circle" iconSize={9} formatter={(v) => <span style={{ color: 'var(--color-muted)', fontSize: 12 }}>{labels[v] ?? v}</span>} />
+          {keys.map((k, i) => (
+            <Bar key={k} dataKey={k} stackId="a" fill={seriesColor(keys, k)} stroke="var(--color-card)" strokeWidth={1.5} radius={i === keys.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </Reveal>
   )
 }

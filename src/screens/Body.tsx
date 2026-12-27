@@ -2,30 +2,33 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { BODY_FIELDS, BODY_LABELS, type BodyEntry, type BodyField } from '../db/types'
-import { Button, Card, Field, NumField, Sheet, inputCls, kg } from '../components/ui'
+import { Button, Card, Chip, Empty, Field, NumField, Sheet, Skeleton, inputCls, kg } from '../components/ui'
+import { ChartIcon } from '../components/icons'
 import { LineSeries } from '../components/charts'
 import { dayKey } from '../lib/dates'
 
 const toTs = (d: string) => new Date(d + 'T12:00:00').getTime()
 
 export function BodyScreen() {
-  const entries = useLiveQuery(() => db.body.orderBy('date').toArray(), [], [])
+  const saved = useLiveQuery(() => db.body.orderBy('date').toArray(), [])
   const [field, setField] = useState<BodyField>('weight')
   const [edit, setEdit] = useState<BodyEntry | null>(null)
+  const entries = saved ?? []
   const points = entries.filter((e) => e[field] != null).map((e) => ({ date: toTs(e.date), value: e[field]! }))
   const last = points[points.length - 1]
   const first = points[0]
+  if (!saved) return <Skeleton heights={[48, 300]} />
   return (
     <>
       <Button variant="primary" className="w-full" onClick={() => setEdit({ date: dayKey(Date.now()), weight: entries.at(-1)?.weight })}>
         + Записать вес / замеры
       </Button>
       <Card>
-        <div className="mb-2 flex flex-wrap gap-1">
+        <div className="no-scrollbar -mx-4 mb-3 flex gap-2 overflow-x-auto px-4">
           {BODY_FIELDS.map((f) => (
-            <button key={f} onClick={() => setField(f)} className={`h-9 rounded-lg px-3 text-sm ${field === f ? 'bg-accent text-black' : 'bg-card2 text-muted'}`}>
+            <Chip key={f} on={field === f} onClick={() => setField(f)} className="shrink-0">
               {BODY_LABELS[f].split(',')[0]}
-            </button>
+            </Chip>
           ))}
         </div>
         {points.length ? (
@@ -33,10 +36,10 @@ export function BodyScreen() {
             <p className="text-sm text-muted">
               Сейчас {kg(last.value)} · изменение {last.value - first.value >= 0 ? '+' : ''}{kg(last.value - first.value)} с {new Date(first.date).toLocaleDateString('ru-RU')}
             </p>
-            <LineSeries data={points} dataKey="value" unit={field === 'weight' ? ' кг' : ' см'} />
+            <LineSeries data={points} dataKey="value" id={field} unit={field === 'weight' ? ' кг' : ' см'} />
           </>
         ) : (
-          <p className="text-muted">Нет записей.</p>
+          <Empty icon={<ChartIcon size={30} />} title="Нет записей">Запиши первое значение, и здесь появится график.</Empty>
         )}
       </Card>
       {[...entries].reverse().map((e) => (
