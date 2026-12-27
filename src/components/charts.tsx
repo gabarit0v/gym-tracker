@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { startTransition, useEffect, useState, type ReactNode } from 'react'
+import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { fmtShort } from '../lib/dates'
 
 // Categorical palette in a fixed order, with separate steps for dark and light themes (see index.css)
@@ -20,8 +20,17 @@ const TOOLTIP = {
  * Draws a chart in smoothly: a curtain in the card color slides off it.
  * The chart itself is painted once, which is much cheaper than animating every point.
  * Change `id` to play it again.
+ * Building a chart is heavy for a slow phone, so it starts only after the screen has slid in;
+ * until then a box of the given `height` keeps the page from jumping.
  */
-export function Reveal({ id, from = 'left', children }: { id?: string; from?: 'left' | 'bottom'; children: ReactNode }) {
+export function Reveal({ id, from = 'left', height, children }: { id?: string; from?: 'left' | 'bottom'; height?: number; children: ReactNode }) {
+  const [ready, setReady] = useState(height === undefined) // light content is shown at once
+  useEffect(() => {
+    // a transition is rendered in small pieces, taps keep working meanwhile
+    const t = setTimeout(() => startTransition(() => setReady(true)), 280)
+    return () => clearTimeout(t)
+  }, [])
+  if (!ready) return <div style={{ height }} />
   return (
     <div className="relative">
       {children}
@@ -32,7 +41,7 @@ export function Reveal({ id, from = 'left', children }: { id?: string; from?: 'l
 
 export function LineSeries({ data, dataKey, unit = '', color = SERIES[0], height = 200, id }: { data: { date: number; [k: string]: number }[]; dataKey: string; unit?: string; color?: string; height?: number; id?: string }) {
   return (
-    <Reveal id={id}>
+    <Reveal id={id} height={height}>
       <ResponsiveContainer width="100%" height={height}>
         <LineChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -6 }}>
           <CartesianGrid stroke={GRID} vertical={false} />
@@ -56,21 +65,31 @@ export function LineSeries({ data, dataKey, unit = '', color = SERIES[0], height
   )
 }
 
-export function StackedBars({ data, keys, labels, unit = 'week', height = 240 }: { data: Record<string, number>[]; keys: string[]; labels: Record<string, string>; unit?: 'week' | 'month'; height?: number }) {
+export function StackedBars({ data, keys, labels, unit = 'week', height = 190 }: { data: Record<string, number>[]; keys: string[]; labels: Record<string, string>; unit?: 'week' | 'month'; height?: number }) {
   return (
-    <Reveal from="bottom" id={`${unit}${data.length}`}>
-      <ResponsiveContainer width="100%" height={height}>
-        <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
-          <CartesianGrid stroke={GRID} vertical={false} />
-          <XAxis dataKey="week" tickFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' }) : fmtShort(Number(v)))} tick={AXIS} stroke={GRID} minTickGap={16} />
-          <YAxis tick={AXIS} stroke={GRID} width={48} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}т` : v)} />
-          <Tooltip {...TOOLTIP} cursor={{ fill: 'var(--color-fg)', opacity: 0.06 }} labelFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : `Неделя с ${fmtShort(Number(v))}`)} formatter={(v, n) => [`${Math.round(Number(v))} кг`, labels[String(n)] ?? n]} />
-          <Legend iconType="circle" iconSize={9} formatter={(v) => <span style={{ color: 'var(--color-muted)', fontSize: 12 }}>{labels[v] ?? v}</span>} />
-          {keys.map((k, i) => (
-            <Bar key={k} dataKey={k} stackId="a" fill={seriesColor(keys, k)} stroke="var(--color-card)" strokeWidth={1.5} radius={i === keys.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
-          ))}
-        </BarChart>
-      </ResponsiveContainer>
-    </Reveal>
+    <>
+      <Reveal from="bottom" height={height} id={`${unit}${data.length}`}>
+        <ResponsiveContainer width="100%" height={height}>
+          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+            <CartesianGrid stroke={GRID} vertical={false} />
+            <XAxis dataKey="week" tickFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'short', year: '2-digit' }) : fmtShort(Number(v)))} tick={AXIS} stroke={GRID} minTickGap={16} />
+            <YAxis tick={AXIS} stroke={GRID} width={48} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}т` : v)} />
+            <Tooltip {...TOOLTIP} cursor={{ fill: 'var(--color-fg)', opacity: 0.06 }} labelFormatter={(v) => (unit === 'month' ? new Date(Number(v)).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }) : `Неделя с ${fmtShort(Number(v))}`)} formatter={(v, n) => [`${Math.round(Number(v))} кг`, labels[String(n)] ?? n]} />
+            {keys.map((k, i) => (
+              <Bar key={k} dataKey={k} stackId="a" fill={seriesColor(keys, k)} stroke="var(--color-card)" strokeWidth={1.5} radius={i === keys.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </Reveal>
+      {/* plain HTML: the built-in legend makes the chart lay itself out twice */}
+      <div className="mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-muted">
+        {keys.map((k) => (
+          <span key={k} className="flex items-center gap-1.5">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: seriesColor(keys, k) }} />
+            {labels[k] ?? k}
+          </span>
+        ))}
+      </div>
+    </>
   )
 }
