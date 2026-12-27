@@ -1,4 +1,4 @@
--- Hevy Pro: profiles, follows, posts with photos, likes, comments.
+-- Hevy Pro: profiles, follows, posts with photos, likes, comments, training history for comparing.
 -- Run in Supabase Dashboard -> SQL Editor AFTER schema.sql. Safe to run again: data is kept.
 -- Who sees what is decided here, on the server. The app cannot get around these rules.
 -- Checked by supabase/social_check.sql (run it after this file).
@@ -132,6 +132,24 @@ language sql stable security definer set search_path = '' as $$
   where public.my_role() is not null
 $$;
 
+-- ---------- Training history ----------
+-- One row per person who agreed to show the whole history: weekly numbers, programs and past sets.
+-- The phone keeps it up to date. Unlike posts it is not deleted after 30 days. Personal notes are not in it.
+create table if not exists public.training (
+  user_id uuid primary key default auth.uid() references public.profiles (user_id) on delete cascade,
+  overview jsonb not null check (jsonb_typeof(overview) = 'object' and octet_length(overview::text) <= 300000),
+  history jsonb not null check (jsonb_typeof(history) = 'object' and octet_length(history::text) <= 3000000),
+  updated_at timestamptz not null default now()
+);
+create or replace function public.touch_training() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists training_updated on public.training;
+create trigger training_updated before insert or update on public.training for each row execute function public.touch_training();
+
 -- ---------- Follow requests ----------
 -- The server sets the status, whatever the app sends: open profile = accepted, private = a request.
 create or replace function public.set_follow_status() returns trigger
@@ -161,11 +179,12 @@ alter table public.follows enable row level security;
 alter table public.posts enable row level security;
 alter table public.likes enable row level security;
 alter table public.comments enable row level security;
+alter table public.training enable row level security;
 
 -- Start from nothing, then allow exactly what the app needs. Columns left out cannot be written:
 -- created_at (or posts would outlive the retention time) and the status of a new follow.
-revoke all on public.profiles, public.follows, public.posts, public.likes, public.comments from public, anon, authenticated;
-grant select on public.profiles, public.follows, public.posts, public.likes, public.comments to authenticated;
+revoke all on public.profiles, public.follows, public.posts, public.likes, public.comments, public.training from public, anon, authenticated;
+grant select on public.profiles, public.follows, public.posts, public.likes, public.comments, public.training to authenticated;
 grant insert (user_id, username, display_name, bio, avatar_path, is_private) on public.profiles to authenticated;
 grant update (username, display_name, bio, avatar_path, is_private) on public.profiles to authenticated;
 grant insert (follower_id, followee_id) on public.follows to authenticated;
@@ -173,7 +192,8 @@ grant update (status) on public.follows to authenticated;
 grant insert (id, user_id, started_at, duration_min, title, notes, summary, photo_paths) on public.posts to authenticated;
 grant insert (post_id, user_id) on public.likes to authenticated;
 grant insert (post_id, user_id, text) on public.comments to authenticated;
-grant delete on public.follows, public.posts, public.likes, public.comments to authenticated;
+grant insert (user_id, overview, history), update (user_id, overview, history) on public.training to authenticated;
+grant delete on public.follows, public.posts, public.likes, public.comments, public.training to authenticated;
 grant select, delete on public.posts to service_role; -- the nightly cleanup
 
 drop policy if exists "members read profiles" on public.profiles;
@@ -238,6 +258,22 @@ create policy "comment by myself" on public.comments
 drop policy if exists "delete own comment or under own post" on public.comments;
 create policy "delete own comment or under own post" on public.comments
   for delete to authenticated using (user_id = (select auth.uid()) or public.is_my_post(post_id));
+
+-- the same people who see the posts
+drop policy if exists "read visible training" on public.training;
+create policy "read visible training" on public.training
+  for select to authenticated using (public.can_see_user(user_id));
+drop policy if exists "share own training" on public.training;
+create policy "share own training" on public.training
+  for insert to authenticated with check (user_id = (select auth.uid()) and (select public.my_role()) is not null);
+drop policy if exists "update own training" on public.training;
+create policy "update own training" on public.training
+  for update to authenticated
+  using (user_id = (select auth.uid()) and (select public.my_role()) is not null)
+  with check (user_id = (select auth.uid()));
+drop policy if exists "stop sharing own training" on public.training;
+create policy "stop sharing own training" on public.training
+  for delete to authenticated using (user_id = (select auth.uid()));
 
 -- ---------- Ready-made lists for the app ----------
 -- security_invoker: a view obeys the rules of the person who reads it.
@@ -325,7 +361,7 @@ $$;
 revoke all on function
   public.post_retention_days(), public.photo_paths_ok(text[], uuid, uuid), public.can_see_user(uuid), public.post_is_fresh(timestamptz),
   public.can_see_post(uuid), public.is_my_post(uuid), public.can_see_photo(text), public.profile_stats(uuid),
-  public.set_follow_status(), public.accept_waiting(), public.expired_posts(int), public.orphan_photos(int)
+  public.set_follow_status(), public.accept_waiting(), public.touch_training(), public.expired_posts(int), public.orphan_photos(int)
   from public, anon, authenticated;
 grant execute on function
   public.post_retention_days(), public.photo_paths_ok(text[], uuid, uuid), public.can_see_user(uuid), public.post_is_fresh(timestamptz),

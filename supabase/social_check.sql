@@ -31,6 +31,7 @@ begin
     values (old, boris, now(), 'old', '{"volume": 1, "exercises": []}', now() - interval '31 days');
   insert into storage.objects (bucket_id, name) values ('posts', anna || '/' || pa || '/1.webp'), ('avatars', anna || '/x.webp');
   insert into public.comments (post_id, user_id, text) values (pa, vera, 'hi');
+  insert into public.training (user_id, overview, history) values (anna, '{}', '{}');
 
   -- who | what we try | rows we expect, or "нет" when it must be refused | what the rule says
   -- ! before the number: "rows" may also be refused (0 rows and a refusal are equally safe)
@@ -41,12 +42,14 @@ begin
     ['anon', 'select 1 from public.post_cards', 'нет', 'аноним не читает ленту'],
     ['anon', 'select 1 from public.likes', 'нет', 'аноним не читает лайки'],
     ['anon', 'select 1 from public.comments', 'нет', 'аноним не читает комментарии'],
+    ['anon', 'select 1 from public.training', 'нет', 'аноним не читает историю тренировок'],
     ['anon', 'select 1 from public.app_users', 'нет', 'аноним не читает роли'],
     ['anon', 'select 1 from public.shared_exercises', 'нет', 'аноним не читает упражнения'],
     ['anon', format('select * from public.profile_stats(%L)', boris), 'нет', 'аноним не читает статистику'],
     ['anon', 'select 1 from storage.objects where bucket_id in (''posts'', ''avatars'')', '0', 'аноним не видит файлы'],
     [guest::text, 'select 1 from public.profiles', '0', 'без роли не видно профилей'],
     [guest::text, 'select 1 from public.posts', '0', 'без роли не видно постов'],
+    [guest::text, 'select 1 from public.training', '0', 'без роли не видно истории тренировок'],
     [guest::text, format('select * from public.profile_stats(%L)', boris), '0', 'без роли не видно статистики'],
     [guest::text, 'insert into public.profiles (username) values (''test_guest.x'')', 'нет', 'без роли не создать профиль'],
     [guest::text, 'select 1 from storage.objects where bucket_id = ''avatars''', '0', 'без роли не видно аватаров'],
@@ -61,6 +64,18 @@ begin
     [boris::text, format('insert into public.likes (post_id) values (%L)', pa), 'нет', 'невидимый пост не лайкнуть'],
     [boris::text, format('insert into public.comments (post_id, text) values (%L, ''x'')', pa), 'нет', 'невидимый пост не комментировать'],
     [vera::text, format('select 1 from public.posts where user_id = %L', anna), '1', 'подписчик видит закрытые посты'],
+    [boris::text, format('select 1 from public.training where user_id = %L', anna), '0', 'история закрытого профиля не видна посторонним'],
+    [vera::text, format('select 1 from public.training where user_id = %L', anna), '1', 'подписчик видит историю тренировок'],
+    [boris::text, 'insert into public.training (overview, history) values (''{}'', ''{}'')', '1', 'своя история отправляется'],
+    [vera::text, format('select 1 from public.training where user_id = %L', boris), '1', 'история открытого профиля видна участникам'],
+    [boris::text, 'insert into public.training (user_id, overview, history) values (auth.uid(), ''{"a": 1}'', ''{}'') on conflict (user_id) do update set user_id = excluded.user_id, overview = excluded.overview, history = excluded.history', '1', 'своя история обновляется'],
+    [vera::text, format('insert into public.training (user_id, overview, history) values (%L, ''{}'', ''{}'')', guest), 'нет', 'историю от чужого имени не отправить'],
+    [boris::text, format('update public.training set user_id = %L', vera), 'нет', 'свою историю другому не подложить'],
+    [vera::text, format('update public.training set overview = ''{}'' where user_id = %L', anna), '0', 'чужую историю не изменить'],
+    [vera::text, format('delete from public.training where user_id = %L', anna), '0', 'чужую историю не удалить'],
+    [boris::text, 'update public.training set updated_at = now() where user_id = auth.uid()', 'нет', 'дату обновления не подделать'],
+    [boris::text, 'update public.training set overview = ''[]'' where user_id = auth.uid()', 'нет', 'кривая история не проходит'],
+    [boris::text, 'delete from public.training where user_id = auth.uid()', '1', 'свою историю можно убрать'],
     [vera::text, 'select 1 from storage.objects where bucket_id = ''posts''', '1', 'подписчик видит фото'],
     [vera::text, format('select 1 from public.post_cards where in_feed and user_id = %L', anna), '1', 'пост есть в ленте подписчика'],
     [vera::text, format('select 1 from public.post_cards where in_feed and user_id = %L', boris), '0', 'в ленте нет тех, на кого не подписан'],
