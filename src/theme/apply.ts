@@ -1,5 +1,6 @@
 import { liveQuery } from 'dexie'
 import { getSettings } from '../db/settings'
+import { reducedMotion } from '../lib/motion'
 import { normalizeAppearance, resolveTheme, THEMES, type Appearance } from './themes'
 
 // Settings live in IndexedDB, which can only be read asynchronously: too late for the first paint.
@@ -14,9 +15,16 @@ function paint() {
   const id = resolveTheme(current, systemDark.matches)
   const theme = THEMES.find((t) => t.id === id)!
   const root = document.documentElement
-  root.dataset.theme = id
-  root.dataset.scheme = theme.scheme
-  root.dataset.accent = current.accent
+  const accent = current.accent
+  const set = () => {
+    root.dataset.theme = id
+    root.dataset.scheme = theme.scheme
+    root.dataset.accent = accent
+  }
+  const changed = root.dataset.theme !== id || root.dataset.accent !== accent
+  // older browsers switch instantly
+  if (changed && 'startViewTransition' in document && !reducedMotion()) document.startViewTransition(set)
+  else set()
   root.style.backgroundColor = '' // set by index.html for the very first frame, CSS takes over
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.bg)
 }

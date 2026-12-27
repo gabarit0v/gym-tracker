@@ -67,6 +67,10 @@ describe('theme list', () => {
       expect(html).toContain(`${t.id}: '${t.bg}'`)
     }
   })
+  it('graphite block repeats the defaults', () => {
+    expect(block('@theme static')).toMatchObject(block(`[data-theme='graphite']`))
+    expect(Object.keys(block(`[data-theme='graphite']`))).toEqual(Object.keys(block(`[data-theme='oled']`)))
+  })
   it('every accent is defined for both schemes', () => {
     for (const a of ACCENTS) if (a.id !== 'auto') for (const s of ['dark', 'light']) expect(block(`[data-scheme='${s}'][data-accent='${a.id}']`).accent).toBeTruthy()
   })

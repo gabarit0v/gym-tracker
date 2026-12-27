@@ -330,7 +330,7 @@ function SheetBody({ onClose, title, children }: { onClose: () => void; title: s
             </IconButton>
           </div>
         </div>
-        <div className="space-y-3 px-4 pb-6">{children}</div>
+        <div className="space-y-3 px-4 pt-1 pb-6">{children}</div>
       </div>
     </div>,
     document.body,

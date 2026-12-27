@@ -3,7 +3,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { updateSettings, useSettings } from '../db/settings'
 import { exportCSV, exportJSON, importJSON } from '../db/backup'
 import { clearDemoData, hasDemoData } from '../db/seed'
-import { Button, Card, Field, Header, NumField, Page, Segmented, Toggle, inputCls } from '../components/ui'
+import { Button, Card, Field, Header, IconButton, NumField, Page, SectionTitle, Segmented, Toggle, inputCls } from '../components/ui'
+import { AppearanceCard } from '../components/AppearanceCard'
+import { alertDialog, confirmDialog } from '../components/dialog'
+import { EyeIcon, EyeOffIcon } from '../components/icons'
 import { fmtDate } from '../lib/dates'
 import { go } from '../router'
 import { cloudEnabled } from '../cloud/config'
@@ -25,25 +28,28 @@ export function SettingsScreen() {
     navigator.storage?.persisted?.().then(setPersisted)
   }, [])
 
-  const restore = (file?: File) => {
+  const restore = async (file?: File) => {
     if (!file) return
-    if (!confirm('Восстановление ЗАМЕНИТ все текущие данные данными из файла. Продолжить?')) return
-    file.text().then(importJSON).then(() => alert('Данные восстановлены'), (e) => alert(`Не получилось: ${e.message}`))
+    if (!(await confirmDialog('Восстановить из бэкапа?', { text: 'Восстановление ЗАМЕНИТ все текущие данные данными из файла.', ok: 'Заменить', danger: true }))) return
+    file.text().then(importJSON).then(() => alertDialog('Данные восстановлены'), (e) => alertDialog('Не получилось', e.message))
   }
 
   return (
     <>
       <Header title="Настройки" />
       <Page>
-        <h2 className="px-1 pt-1 font-bold">Тренировка</h2>
+        <SectionTitle>Оформление</SectionTitle>
+        <AppearanceCard />
+
+        <SectionTitle>Тренировка</SectionTitle>
         <Card className="space-y-1">
           <Toggle label="Таймер отдыха" checked={s.restTimerEnabled} onChange={(v) => updateSettings({ restTimerEnabled: v })} />
           <Toggle label="Звук в конце отдыха" checked={s.timerSound} onChange={(v) => updateSettings({ timerSound: v })} />
-          <p className="pt-2 text-sm text-muted">Что подставлять в подходы при старте</p>
+          <p className="pt-2 pb-1 text-sm text-muted">Что подставлять в подходы при старте</p>
           <Segmented value={s.prefill} onChange={(v) => updateSettings({ prefill: v })} options={[['suggested', 'Подсказку прогрессии'], ['last', 'Прошлый раз']]} />
         </Card>
 
-        <h2 className="px-1 pt-2 font-bold">Калькулятор блинов</h2>
+        <SectionTitle>Калькулятор блинов</SectionTitle>
         <Card className="space-y-3">
           <Field label="Вес грифа, кг">
             <NumField value={s.barWeight} onChange={(v) => updateSettings({ barWeight: v ?? 20 })} />
@@ -53,25 +59,25 @@ export function SettingsScreen() {
           </Field>
         </Card>
 
-        <h2 className="px-1 pt-2 font-bold">Данные</h2>
+        <SectionTitle>Данные</SectionTitle>
         <Card className="space-y-2">
           <p className="text-sm text-muted">
             Последний бэкап: {s.lastBackupAt ? fmtDate(s.lastBackupAt) : 'не было'}. Хранилище{' '}
             {persisted === null ? '…' : persisted ? 'защищено от автоочистки' : 'может быть очищено браузером, делай бэкапы'}.
           </p>
           <Button variant="primary" className="w-full" onClick={exportJSON}>Скачать бэкап (JSON)</Button>
-          <label className="flex min-h-12 w-full cursor-pointer items-center justify-center rounded-xl bg-card2 active:bg-line">
+          <label className="tap flex min-h-12 w-full cursor-pointer items-center justify-center rounded-2xl bg-card2 font-medium">
             Восстановить из бэкапа
             <input type="file" className="hidden" onChange={(e) => restore(e.target.files?.[0])} />
           </label>
           <Button className="w-full" onClick={exportCSV}>Экспорт подходов (CSV)</Button>
           <Button className="w-full" onClick={() => go('/import')}>Импорт из Hevy / CSV</Button>
-          {demo && <Button className="w-full" onClick={() => confirm('Удалить демо-программу и демо-историю?') && clearDemoData()}>Очистить демо-данные</Button>}
+          {demo && <Button className="w-full" onClick={async () => { if (await confirmDialog('Очистить демо-данные?', { text: 'Удалятся демо-программа и демо-история.', ok: 'Очистить', danger: true })) await clearDemoData() }}>Очистить демо-данные</Button>}
         </Card>
 
         {cloudEnabled && <CloudBlock />}
 
-        <h2 className="px-1 pt-2 font-bold">ИИ-тренер</h2>
+        <SectionTitle>ИИ-тренер</SectionTitle>
         <Card className="space-y-3">
           <Segmented
             value={s.ai.provider}
@@ -96,7 +102,7 @@ export function SettingsScreen() {
                 onChange={(e) => updateSettings({ ai: { ...s.ai, apiKey: e.target.value } })}
                 placeholder={s.ai.provider === 'gemini' ? 'AQ.… или AIza…' : 'sk-or-…'}
               />
-              <Button onClick={() => setShowKey(!showKey)}>{showKey ? '🙈' : '👁'}</Button>
+              <IconButton label={showKey ? 'Скрыть ключ' : 'Показать ключ'} className="h-12 w-12 bg-card2 text-muted" onClick={() => setShowKey(!showKey)}>{showKey ? <EyeOffIcon /> : <EyeIcon />}</IconButton>
             </div>
           </Field>
           <Field label="Модель">
@@ -161,7 +167,7 @@ function CloudBlock() {
 
   return (
     <>
-      <h2 className="px-1 pt-2 font-bold">Облако</h2>
+      <SectionTitle>Облако</SectionTitle>
       <Card className="space-y-3">
         {cloud.email ? (
           <>
