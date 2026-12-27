@@ -1,3 +1,5 @@
+import { DEFAULT_APPEARANCE, type Appearance } from '../theme/themes'
+
 export type MuscleGroup =
   | 'chest' | 'back' | 'shoulders' | 'biceps' | 'triceps' | 'forearms'
   | 'quads' | 'hamstrings' | 'glutes' | 'calves' | 'abs' | 'other'
@@ -153,6 +155,7 @@ export interface Settings {
   prefill: 'suggested' | 'last'
   lastBackupAt?: number
   ai: AiSettings
+  appearance: Appearance
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -162,4 +165,5 @@ export const DEFAULT_SETTINGS: Settings = {
   plates: [25, 20, 15, 10, 5, 2.5, 1.25],
   prefill: 'suggested',
   ai: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite' },
+  appearance: DEFAULT_APPEARANCE,
 }

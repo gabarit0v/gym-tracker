@@ -1,27 +1,154 @@
 @import "tailwindcss";
 
+/* ---------- Colors ----------
+   Every color in the app comes from these variables. A theme only overrides them.
+   on-*  = text placed on top of that fill. Contrast is checked in src/theme/themes.test.ts. */
 @theme {
+  /* graphite: the default dark theme */
   --color-bg: #0b0d10;
   --color-card: #15181d;
-  --color-card2: #1d2128;
-  --color-line: #2a2f38;
-  --color-muted: #9aa3b2;
+  --color-card2: #20252d;
+  --color-line: #2d333d;
+  --color-fg: #eef1f5;
+  --color-muted: #a0a9b8;
   --color-accent: #f97316;
+  --color-on-accent: #1a0a00;
+
+  /* states, shared by all dark themes */
   --color-ok: #22c55e;
+  --color-on-ok: #04180b;
+  --color-warn: #facc15;
+  --color-danger: #fb7f7f;
+  --color-danger-fill: #cf2a2a;
+  --color-on-danger: #ffffff;
+  --color-drop: #e88bf5;
+
+  /* charts: categorical palette, fixed order, checked for color blindness */
+  --color-series-1: #338ced;
+  --color-series-2: #e76624;
+  --color-series-3: #00a888;
+  --color-series-4: #d28e05;
+  --color-series-5: #e24d8b;
+  --color-series-6: #0aac23;
+  --color-series-7: #9887ef;
+  --color-series-8: #eb6263;
+  --color-series-other: #7b8494;
+
+  --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.7);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
 }
 
+:root { color-scheme: dark; }
+
+[data-theme='oled'] {
+  --color-bg: #000000;
+  --color-card: #111214;
+  --color-card2: #1d1f22;
+  --color-line: #2c2e33;
+  --color-fg: #f4f5f7;
+  --color-muted: #a0a2a9;
+  --color-accent: #22d3ee;
+  --color-on-accent: #00191e;
+}
+[data-theme='indigo'] {
+  --color-bg: #0c0d1c;
+  --color-card: #161830;
+  --color-card2: #222547;
+  --color-line: #313562;
+  --color-fg: #eeeffc;
+  --color-muted: #a9add4;
+  --color-accent: #a594ff;
+  --color-on-accent: #0f0929;
+}
+
+/* states and charts for light surfaces */
+[data-scheme='light'] {
+  color-scheme: light;
+  --color-ok: #126e35;
+  --color-on-ok: #ffffff;
+  --color-warn: #7a4f00;
+  --color-danger: #b01c1c;
+  --color-danger-fill: #c42020;
+  --color-drop: #97189f;
+  --color-series-1: #257de0;
+  --color-series-2: #f47230;
+  --color-series-3: #00b894;
+  --color-series-4: #f2a600;
+  --color-series-5: #ee7fac;
+  --color-series-6: #008a17;
+  --color-series-7: #6a4ce2;
+  --color-series-8: #ec4647;
+  --color-series-other: #8b93a0;
+  --shadow-soft: 0 1px 2px rgb(40 30 20 / 0.05), 0 8px 24px -12px rgb(40 30 20 / 0.16);
+  --shadow-float: 0 2px 6px rgb(40 30 20 / 0.08), 0 16px 40px -12px rgb(40 30 20 / 0.3);
+}
+[data-theme='sand'] {
+  --color-bg: #f6f1e8;
+  --color-card: #fffdf8;
+  --color-card2: #f0e8da;
+  --color-line: #e0d5c2;
+  --color-fg: #2a221a;
+  --color-muted: #675b4c;
+  --color-accent: #ad3f0e;
+  --color-on-accent: #ffffff;
+}
+[data-theme='ice'] {
+  --color-bg: #eef3f9;
+  --color-card: #ffffff;
+  --color-card2: #e6edf6;
+  --color-line: #d2dce8;
+  --color-fg: #14202e;
+  --color-muted: #526173;
+  --color-accent: #1b59c6;
+  --color-on-accent: #ffffff;
+}
+[data-theme='mint'] {
+  --color-bg: #edf6f0;
+  --color-card: #fbfefc;
+  --color-card2: #e0efe6;
+  --color-line: #c9dfd2;
+  --color-fg: #13261c;
+  --color-muted: #4b6356;
+  --color-accent: #0a6e43;
+  --color-on-accent: #ffffff;
+}
+
+/* accent picked by the user: bright on dark themes, deep on light ones */
+[data-scheme='dark']:not([data-accent='auto']) { --color-on-accent: #14090a; }
+[data-scheme='light']:not([data-accent='auto']) { --color-on-accent: #ffffff; }
+[data-scheme='dark'][data-accent='orange'] { --color-accent: #f97316; }
+[data-scheme='dark'][data-accent='red'] { --color-accent: #ff7a70; }
+[data-scheme='dark'][data-accent='pink'] { --color-accent: #fb7eb8; }
+[data-scheme='dark'][data-accent='violet'] { --color-accent: #b19cff; }
+[data-scheme='dark'][data-accent='blue'] { --color-accent: #5aa9ff; }
+[data-scheme='dark'][data-accent='teal'] { --color-accent: #2dd4bf; }
+[data-scheme='dark'][data-accent='green'] { --color-accent: #4ade80; }
+[data-scheme='light'][data-accent='orange'] { --color-accent: #ad3f0e; }
+[data-scheme='light'][data-accent='red'] { --color-accent: #b81f2b; }
+[data-scheme='light'][data-accent='pink'] { --color-accent: #ad1c67; }
+[data-scheme='light'][data-accent='violet'] { --color-accent: #6338c9; }
+[data-scheme='light'][data-accent='blue'] { --color-accent: #1b59c6; }
+[data-scheme='light'][data-accent='teal'] { --color-accent: #0b6764; }
+[data-scheme='light'][data-accent='green'] { --color-accent: #17692f; }
+
+/* ---------- Base ---------- */
+html { background: var(--color-bg); }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: var(--color-bg);
-  color: #eef1f5;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
 }
 /* iOS zooms into inputs with font-size < 16px */
 input, select, textarea { font-size: 16px; }
 input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+::placeholder { color: var(--color-muted); opacity: 1; }
 
 .pt-safe { padding-top: env(safe-area-inset-top); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }

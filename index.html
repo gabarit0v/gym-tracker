@@ -11,6 +11,26 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Зал</title>
+    <script>
+      // Applies the saved theme before the first paint, so the screen never blinks.
+      // Theme names and colors must match src/theme/themes.ts (checked by themes.test.ts).
+      ;(function () {
+        var bg = { graphite: '#0b0d10', oled: '#000000', indigo: '#0c0d1c', sand: '#f6f1e8', ice: '#eef3f9', mint: '#edf6f0' }
+        var a = {}
+        try { a = JSON.parse(localStorage.getItem('appearance')) || {} } catch (e) {}
+        var dark = a.mode === 'system' ? matchMedia('(prefers-color-scheme: dark)').matches : a.mode !== 'light'
+        var id = dark ? a.dark || 'graphite' : a.light || 'sand'
+        if (!bg[id]) id = dark ? 'graphite' : 'sand'
+        var root = document.documentElement
+        root.dataset.theme = id
+        root.dataset.scheme = dark ? 'dark' : 'light'
+        root.dataset.accent = a.accent || 'auto'
+        // iPhone app from the home screen always draws white clock and battery icons
+        if (navigator.standalone) root.dataset.iosApp = ''
+        root.style.backgroundColor = bg[id]
+        document.querySelector('meta[name="theme-color"]').content = bg[id]
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
