@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { updateSettings, useSettings } from '../db/settings'
 import { exportCSV, exportJSON, importJSON } from '../db/backup'
+import { aiReady } from '../lib/ai'
 import { clearDemoData, hasDemoData } from '../db/seed'
 import { Button, Card, CountBadge, Field, Header, IconButton, NumField, Page, SectionTitle, Segmented, Toggle, inputCls } from '../components/ui'
 import { ShareTrainingToggle } from '../components/social/ShareTraining'
@@ -135,6 +136,12 @@ export function SettingsScreen() {
           </p>
             </>
           )}
+          <Toggle label="Советы ИИ во время тренировки" checked={s.aiTips !== false} onChange={(aiTips) => updateSettings({ aiTips })} />
+          <p className="text-sm text-muted">
+            {aiReady(s.ai, cloud.role)
+              ? 'В начале тренировки ИИ получает её план, последние результаты и заметки к упражнениям и пишет короткие советы. Веса и повторы рассчитывает само приложение.'
+              : 'Заработают, когда ИИ будет подключён выше. До этого показывается расчёт прогрессии.'}
+          </p>
         </Card>
         <p className="px-1 pt-2 text-center text-xs text-muted">Hevy Pro · данные живут на этом устройстве</p>
       </Page>

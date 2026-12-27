@@ -2,26 +2,29 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Exercise, Program, ProgramDay, ProgramExercise } from '../db/types'
-import { Button, Card, Chip, Field, Header, IconButton, NumField, Page, Sheet, Skeleton, Toggle, inputCls } from '../components/ui'
+import { Button, Card, Field, Header, IconButton, NumField, Page, Sheet, Skeleton, Toggle, inputCls } from '../components/ui'
 import { confirmDialog } from '../components/dialog'
-import { DownIcon, PlayIcon, UpIcon } from '../components/icons'
+import { DownIcon, LinkIcon, OrderIcon, PlayIcon, ReplaceIcon, TrashIcon, UnlinkIcon, UpIcon } from '../components/icons'
+import { ActionList, SupersetSheet } from '../components/ExerciseActions'
+import { ReorderSheet } from '../components/ReorderSheet'
+import { SetBar, SetPill } from '../components/superset'
+import { gather, join, leave, placeInSet, removeOne } from '../lib/supersets'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { uid } from '../lib/id'
 import { startWorkout } from '../db/workout'
 import { back, go } from '../router'
-
-const LETTERS = ['', 'A', 'B', 'C', 'D']
 
 export function ProgramEdit({ id }: { id: number }) {
   const [p, setP] = useState<Program | null>(null)
   const loaded = useRef(false)
   const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [])
   const [pickFor, setPickFor] = useState<string | null>(null)
-  const [edit, setEdit] = useState<{ dayId: string; pe: ProgramExercise } | null>(null)
+  const [act, setAct] = useState<{ kind: 'edit' | 'superset' | 'replace' | 'order'; dayId: string; uid: string } | null>(null)
 
   useEffect(() => {
     db.programs.get(id).then((x) => {
-      setP(x ?? null)
+      // letters of older programs could be scattered: a superset is always one block now
+      setP(x ? { ...x, days: x.days.map((d) => ({ ...d, exercises: gather(d.exercises) })) } : null)
       loaded.current = true
     })
   }, [id])
@@ -37,7 +40,11 @@ export function ProgramEdit({ id }: { id: number }) {
       </>
     )
 
-  const setDay = (dayId: string, f: (d: ProgramDay) => ProgramDay) => setP({ ...p, days: p.days.map((d) => (d.id === dayId ? f(d) : d)) })
+  const setDay = (dayId: string, f: (d: ProgramDay) => ProgramDay) => setP((cur) => cur && { ...cur, days: cur.days.map((d) => (d.id === dayId ? f(d) : d)) })
+  const setList = (dayId: string, f: (l: ProgramExercise[]) => ProgramExercise[]) => setDay(dayId, (d) => ({ ...d, exercises: f(d.exercises) }))
+  const nameOf = (e: ProgramExercise) => exercises.get(e.exerciseId)?.name ?? 'Упражнение удалено'
+  const day = act && p.days.find((d) => d.id === act.dayId)
+  const target = act && day?.exercises.find((e) => e.uid === act.uid)
   const moveIn = <T,>(arr: T[], i: number, dir: -1 | 1) => {
     const a = [...arr]
     const j = i + dir
@@ -66,25 +73,33 @@ export function ProgramEdit({ id }: { id: number }) {
             </div>
             {d.exercises.map((pe, i) => {
               const ex = exercises.get(pe.exerciseId)
+              const place = placeInSet(d.exercises, i)
               return (
-                <div key={pe.uid} data-flip={pe.uid} className="flex items-center gap-1 rounded-2xl bg-card2 py-1 pr-1 pl-3">
-                  <button className="tap-soft min-h-13 min-w-0 flex-1 text-left" onClick={() => setEdit({ dayId: d.id, pe })}>
-                    <p className="font-medium">
-                      {pe.superset && <span className="mr-1.5 rounded-md bg-accent px-1.5 text-xs font-bold text-on-accent">{pe.superset}</span>}
+                <button
+                  key={pe.uid}
+                  data-flip={pe.uid}
+                  className={`tap-soft relative flex min-h-15 w-full items-center gap-2 bg-card2 py-1.5 pr-3 text-left ${place ? 'pl-5' : 'pl-3'} rounded-2xl ${place && !place.first ? 'rounded-t-md' : ''} ${place && !place.last ? 'mb-1! rounded-b-md' : ''}`}
+                  onClick={() => setAct({ kind: 'edit', dayId: d.id, uid: pe.uid })}
+                >
+                  <SetBar place={place} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">
                       {ex?.name ?? '?'}
-                      {pe.dropset && <span className="ml-1 text-xs font-semibold text-drop">+дроп</span>}
-                    </p>
-                    <p className="text-sm text-muted">
-                      {pe.sets ?? ex?.sets}×{pe.repMin ?? ex?.repMin}–{pe.repMax ?? ex?.repMax} · отдых {pe.restSec ?? ex?.restSec}с
-                    </p>
-                  </button>
-                  <div className="flex">
-                    <button aria-label="Выше" className="flex h-12 w-9 items-center justify-center text-muted disabled:opacity-25" disabled={i === 0} onClick={() => setDay(d.id, (x) => ({ ...x, exercises: moveIn(x.exercises, i, -1) }))}><UpIcon size={20} /></button>
-                    <button aria-label="Ниже" className="flex h-12 w-9 items-center justify-center text-muted disabled:opacity-25" disabled={i === d.exercises.length - 1} onClick={() => setDay(d.id, (x) => ({ ...x, exercises: moveIn(x.exercises, i, 1) }))}><DownIcon size={20} /></button>
-                  </div>
-                </div>
+                      {pe.dropset && <span className="ml-1.5 text-xs font-semibold text-drop">+дроп</span>}
+                    </span>
+                    <span className="block text-sm text-muted">
+                      {pe.sets ?? ex?.sets}×{pe.repMin ?? ex?.repMin}–{pe.repMax ?? ex?.repMax} · отдых {pe.restSec ?? ex?.restSec} с
+                    </span>
+                  </span>
+                  <SetPill place={place} />
+                </button>
               )
             })}
+            {d.exercises.length > 1 && (
+              <Button variant="ghost" className="flex w-full items-center justify-center gap-2 text-sm" onClick={() => setAct({ kind: 'order', dayId: d.id, uid: '' })}>
+                <OrderIcon size={18} /> Изменить порядок упражнений
+              </Button>
+            )}
             <div className="flex gap-2">
               <Button className="flex-1" onClick={() => setPickFor(d.id)}>+ Упражнение</Button>
               <Button
@@ -144,24 +159,61 @@ export function ProgramEdit({ id }: { id: number }) {
         onClose={() => setPickFor(null)}
         onPick={(ex) => pickFor && setDay(pickFor, (d) => ({ ...d, exercises: [...d.exercises, { uid: uid(), exerciseId: ex.id! }] }))}
       />
-      {edit && (
+      {act?.kind === 'edit' && target && (
         <OverrideSheet
-          ex={exercises.get(edit.pe.exerciseId)}
-          pe={edit.pe}
-          onClose={() => setEdit(null)}
-          onSave={(pe) => setDay(edit.dayId, (d) => ({ ...d, exercises: d.exercises.map((x) => (x.uid === pe.uid ? pe : x)) }))}
-          onRemove={() => setDay(edit.dayId, (d) => ({ ...d, exercises: d.exercises.filter((x) => x.uid !== edit.pe.uid) }))}
+          key={target.uid}
+          ex={exercises.get(target.exerciseId)}
+          pe={target}
+          onClose={() => setAct(null)}
+          onSave={(pe) => setList(act.dayId, (l) => l.map((x) => (x.uid === pe.uid ? { ...pe, superset: x.superset } : x)))}
+          onOpen={(kind) => setAct({ ...act, kind })}
+          onLeave={target.superset ? () => setList(act.dayId, (l) => leave(l, target.uid)) : undefined}
+          canJoin={!target.superset && day!.exercises.length > 1}
+          onRemove={() => setList(act.dayId, (l) => removeOne(l, target.uid))}
         />
       )}
+      {act?.kind === 'superset' && target && (
+        <SupersetSheet list={day!.exercises} uid={target.uid} label={nameOf} onClose={() => setAct(null)} onPick={(to) => { setAct(null); setList(act.dayId, (l) => join(l, target.uid, to)) }} />
+      )}
+      {act?.kind === 'order' && day && (
+        <ReorderSheet
+          list={day.exercises}
+          label={nameOf}
+          onChange={(l) => setList(act.dayId, () => l)}
+          onRemove={(uid) => setList(act.dayId, (l) => removeOne(l, uid))}
+          onClose={() => setAct(null)}
+        />
+      )}
+      <ExercisePicker
+        open={act?.kind === 'replace'}
+        title="Заменить упражнение"
+        muscle={target ? exercises.get(target.exerciseId)?.muscle : undefined}
+        onClose={() => setAct(null)}
+        onPick={(e) => target && setList(act!.dayId, (l) => l.map((x) => (x.uid === target.uid ? { ...x, exerciseId: e.id! } : x)))}
+      />
     </>
   )
 }
 
-function OverrideSheet({ ex, pe, onClose, onSave, onRemove }: { ex?: Exercise; pe: ProgramExercise; onClose: () => void; onSave: (p: ProgramExercise) => void; onRemove: () => void }) {
+function OverrideSheet({ ex, pe, onClose, onSave, onOpen, onLeave, canJoin, onRemove }: {
+  ex?: Exercise
+  pe: ProgramExercise
+  onClose: () => void
+  onSave: (p: ProgramExercise) => void
+  onOpen: (kind: 'superset' | 'replace' | 'order') => void
+  onLeave?: () => void
+  canJoin: boolean
+  onRemove: () => void
+}) {
   const [v, setV] = useState(pe)
   const save = () => {
     onSave(v)
     onClose()
+  }
+  // what is typed above must not be lost when another window opens
+  const open = (kind: 'superset' | 'replace' | 'order') => {
+    onSave(v)
+    onOpen(kind)
   }
   return (
     <Sheet open onClose={save} title={ex?.name ?? 'Упражнение'}>
@@ -172,27 +224,16 @@ function OverrideSheet({ ex, pe, onClose, onSave, onRemove }: { ex?: Exercise; p
         <Field label="Повторы от"><NumField step="int" allowEmpty value={v.repMin ?? null} placeholder={String(ex?.repMin ?? '')} onChange={(n) => setV({ ...v, repMin: n ?? undefined })} /></Field>
         <Field label="Повторы до"><NumField step="int" allowEmpty value={v.repMax ?? null} placeholder={String(ex?.repMax ?? '')} onChange={(n) => setV({ ...v, repMax: n ?? undefined })} /></Field>
       </div>
-      <Field label="Суперсет (одна буква у упражнений подряд = суперсет)">
-        <div className="flex gap-2">
-          {LETTERS.map((l) => (
-            <Chip key={l} on={(v.superset ?? '') === l} onClick={() => setV({ ...v, superset: l || undefined })} className="flex-1 px-0!">
-              {l || 'нет'}
-            </Chip>
-          ))}
-        </div>
-      </Field>
       <Toggle label="Дропсет после последнего подхода" checked={!!v.dropset} onChange={(d) => setV({ ...v, dropset: d })} />
       <Button variant="primary" className="w-full" onClick={save}>Готово</Button>
-      <Button
-        variant="danger"
-        className="w-full"
-        onClick={() => {
-          onRemove()
-          onClose()
-        }}
-      >
-        Убрать из дня
-      </Button>
+      <ActionList
+        actions={[
+          { icon: <ReplaceIcon />, label: 'Заменить упражнение', onClick: () => open('replace') },
+          onLeave && { icon: <UnlinkIcon />, label: 'Убрать из суперсета', onClick: () => { save(); onLeave() } },
+          canJoin && { icon: <LinkIcon />, label: 'Добавить в суперсет', onClick: () => open('superset') },
+          { icon: <TrashIcon />, label: 'Удалить из дня', danger: true, onClick: () => { onRemove(); onClose() } },
+        ]}
+      />
     </Sheet>
   )
 }

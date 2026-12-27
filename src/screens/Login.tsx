@@ -4,6 +4,7 @@ import { toCloudError } from '../cloud/errors'
 import { Brand } from '../components/Brand'
 import { alertDialog } from '../components/dialog'
 import { CameraIcon, EyeIcon, EyeOffIcon, UserIcon } from '../components/icons'
+import { HevyOffer } from '../components/HevyGuide'
 import { useBlobUrl } from '../components/social/useBlobUrl'
 import { Waiting } from '../components/social/states'
 import { Button, Card, Field, Header, IconButton, Page, Segmented, inputCls } from '../components/ui'
@@ -28,7 +29,10 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           <Button className="min-h-14 w-full" onClick={onDone}>Пропустить, пользоваться без аккаунта</Button>
         </>
       ) : (
-        <Card><Waiting><Button className="w-full" onClick={onDone}>Перейти к тренировкам</Button></Waiting></Card>
+        <>
+          <Card><Waiting><Button className="w-full" onClick={onDone}>Перейти к тренировкам</Button></Waiting></Card>
+          {access === 'waiting' && <HevyOffer onGo={onDone} />}
+        </>
       )}
     </main>
   )
@@ -42,7 +46,7 @@ export function LoginScreen() {
   return (
     <>
       <Header title="Аккаунт" backBtn />
-      <Page>{access === 'out' ? <AuthForms /> : access === 'in' ? null : <Waiting />}</Page>
+      <Page>{access === 'out' ? <AuthForms /> : access === 'in' ? null : <><Waiting />{access === 'waiting' && <HevyOffer />}</>}</Page>
     </>
   )
 }

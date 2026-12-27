@@ -3,7 +3,9 @@ import { parseCSV } from '../lib/csv'
 import { buildBodyImport, buildImport, detectPreset, IMPORT_FIELDS, isBodyCSV, type ImportField, type Mapping } from '../lib/importer'
 import { saveBodyImport, saveImport } from '../db/backup'
 import { Button, Card, Field, Header, Page, Toggle, inputCls } from '../components/ui'
-import { alertDialog } from '../components/dialog'
+import { HevySteps } from '../components/HevyGuide'
+import { clearDemoData, hasDemoData } from '../db/seed'
+import { alertDialog, confirmDialog } from '../components/dialog'
 import { go } from '../router'
 
 const REQUIRED: ImportField[] = ['date', 'exercise', 'reps']
@@ -32,18 +34,14 @@ export function ImportScreen() {
 
   return (
     <>
-      <Header title="Импорт" backBtn />
+      <Header title="Перенос данных" backBtn />
       <Page>
-        <Card className="space-y-2 text-sm">
-          <p>
-            <b>Hevy:</b> Profile → Settings → Export &amp; Import Data → Export Workouts. Получишь CSV, выбери его ниже.
-          </p>
-          <p className="text-muted">Подойдёт и любой другой CSV: просто укажи, какая колонка что значит. Повторный импорт того же файла дубли не создаст.</p>
-        </Card>
+        {!rows && <HevySteps />}
         <label className="tap flex min-h-14 w-full cursor-pointer items-center justify-center rounded-2xl bg-accent text-lg font-semibold text-on-accent shadow-soft">
-          Выбрать CSV-файл
-          <input type="file" className="hidden" onChange={(e) => load(e.target.files?.[0])} />
+          {rows ? 'Выбрать другой файл' : 'Выбрать файл CSV'}
+          <input type="file" className="hidden" onChange={(e) => { void load(e.target.files?.[0]); e.target.value = '' }} />
         </label>
+        {!rows && <p className="px-1 text-sm text-muted">Подойдёт и CSV из другого приложения: укажите, что означает каждая колонка. Повторная загрузка того же файла дублей не создаст.</p>}
         {rows && isBody && (
           <Card className="space-y-2">
             <p>Это файл замеров тела: записей <b>{body.length}</b>.</p>
@@ -94,7 +92,10 @@ export function ImportScreen() {
                     setBusy(true)
                     const n = await saveImport(preview)
                     setBusy(false)
-                    void alertDialog('Готово', `Импортировано тренировок: ${n}`)
+                    // the examples would mix with real results from now on
+                    const demo = n > 0 && (await hasDemoData())
+                    if (demo && (await confirmDialog(`Перенесено тренировок: ${n}`, { text: 'Удалить демонстрационные данные, чтобы они не смешивались с вашими?', ok: 'Удалить примеры' }))) await clearDemoData()
+                    else if (!demo) void alertDialog(n ? 'Перенос завершён' : 'Новых тренировок нет', n ? `Перенесено тренировок: ${n}` : 'Все тренировки из этого файла уже есть в приложении.')
                     go('/stats')
                   }}
                 >

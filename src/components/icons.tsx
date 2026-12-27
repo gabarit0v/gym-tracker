@@ -51,4 +51,5 @@ export const LinkIcon = icon(<path d="M10 14.5a3.8 3.8 0 0 0 5.4 0l3-3A3.8 3.8 0
 export const UnlinkIcon = icon(<path d="M16 13.9l2.4-2.4A3.8 3.8 0 0 0 13 6.1l-1.5 1.5M8 10.1l-2.4 2.4a3.8 3.8 0 0 0 5.4 5.4l1.5-1.5M4.5 4.5l15 15" />)
 export const GripIcon = icon(<path d="M5 8h14M5 12h14M5 16h14" />)
 export const TrashIcon = icon(<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.3 10.5v5.5M13.7 10.5v5.5" />)
+export const ImportIcon = icon(<path d="M12 4v10.5M7.5 10.5 12 15l4.5-4.5M4.5 15.5v2A2.5 2.5 0 0 0 7 20h10a2.5 2.5 0 0 0 2.5-2.5v-2" />)
 export const BoltIcon = icon(<path d="M13 3.5 5.5 13.5H11l-1 7 8-10.5h-5.5z" />)
