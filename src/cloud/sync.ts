@@ -1,6 +1,7 @@
 import { db } from '../db/db'
 import type { Equipment, Exercise, MuscleGroup } from '../db/types'
 import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '../db/types'
+import { nameKey } from '../lib/names'
 
 export type Role = 'owner' | 'admin' | 'member'
 
@@ -28,8 +29,7 @@ export interface Remote {
   remove(id: string): Promise<void>
 }
 
-/** Names are compared without case, spaces and the ё/е difference. */
-export const nameKey = (s: string) => s.toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim()
+export { nameKey }
 
 export const toRemote = (e: Exercise): Omit<RemoteExercise, 'id'> => ({
   name: e.name,

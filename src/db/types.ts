@@ -181,6 +181,8 @@ export interface Settings {
   recapSeen: string[]
   /** after a workout: offer to publish it, or publish at once without photos */
   publish: 'ask' | 'auto'
+  /** show the whole history in the profile; undefined = not asked yet */
+  shareTraining?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {

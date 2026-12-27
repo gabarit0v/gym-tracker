@@ -1,4 +1,5 @@
 import { parseSummary, type PostSummary } from '../lib/postSummary'
+import { parseHistory, parseOverview, type History, type Overview } from '../lib/training'
 import { photoExt, type Photo } from '../lib/photo'
 import { supabase } from './client'
 import { CloudError, toCloudError } from './errors'
@@ -88,6 +89,18 @@ export const getProfile = (id: string) => call<Profile | null>(() => from('profi
 export const createProfile = (p: ProfileInput) => call<null>(() => from('profiles').insert(p))
 export const updateProfile = (me: string, p: ProfileInput) => call<null>(() => from('profiles').update(p).eq('user_id', me))
 export const getStats = async (id: string) => (await call<ProfileStats[]>(() => supabase().rpc('profile_stats', { target: id })))[0]
+
+// ---------- training history (null = the person does not show it) ----------
+export const getOverview = async (id: string): Promise<Overview | null> => {
+  const row = await call<{ overview: unknown } | null>(() => from('training').select('overview').eq('user_id', id).maybeSingle())
+  return row && parseOverview(row.overview)
+}
+export const getHistory = async (id: string): Promise<History | null> => {
+  const row = await call<{ history: unknown } | null>(() => from('training').select('history').eq('user_id', id).maybeSingle())
+  return row && parseHistory(row.history)
+}
+export const saveTraining = (me: string, t: { overview: Overview; history: History }) => call<null>(() => from('training').upsert({ user_id: me, ...t }), 40000)
+export const deleteTraining = (me: string) => call<null>(() => from('training').delete().eq('user_id', me))
 
 /** Search by nickname; an empty text gives everybody (the circle is small). */
 export const searchPeople = (text: string) =>
