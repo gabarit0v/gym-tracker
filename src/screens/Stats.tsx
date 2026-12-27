@@ -24,7 +24,7 @@ export function StatsScreen() {
   }
   return (
     <>
-      <Header title="Статистика" />
+      <Header title="Статистика" backBtn />
       <Page>
         <Segmented value={tab} onChange={change} options={[['overview', 'Обзор'], ['exercises', 'Упражн.'], ['prs', 'Рекорды'], ['body', 'Тело']]} />
         {/* key: switching a tab replays the appearance of its cards */}

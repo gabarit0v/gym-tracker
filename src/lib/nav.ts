@@ -1,6 +1,6 @@
 export type NavKind = 'push' | 'pop' | 'tab'
 
-const TAB_ROOTS = ['/', '/programs', '/stats', '/ai', '/settings']
+const TAB_ROOTS = ['/', '/programs', '/profile']
 
 /**
  * Tells where the user is moving, to slide the new screen in from the right side.

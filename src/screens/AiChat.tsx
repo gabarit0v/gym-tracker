@@ -61,6 +61,7 @@ export function AiChat() {
     <>
       <Header
         title="ИИ-тренер"
+        backBtn
         right={msgs.length > 0 && <Button variant="ghost" onClick={async () => { if (await confirmDialog('Очистить переписку?', { ok: 'Очистить', danger: true })) setMsgs([]) }}>Очистить</Button>}
       />
       <div className="stagger page-bottom mx-auto max-w-xl space-y-3 px-3 pt-1">

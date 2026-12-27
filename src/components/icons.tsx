@@ -11,6 +11,9 @@ const icon = (children: ReactNode) =>
   }
 
 export const HomeIcon = icon(<path d="M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z" />)
+export const UserIcon = icon(<><circle cx="12" cy="8.5" r="4" /><path d="M4.5 20c.8-3.7 3.8-5.5 7.5-5.5s6.7 1.8 7.5 5.5" /></>)
+export const GiftIcon = icon(<path d="M4.5 11.5h15V19a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 19zM3.5 7.5h17v4h-17zM12 7.5v13M12 7.5C9.5 7.5 7.5 6.8 7.5 5.2 7.5 4.2 8.2 3.5 9.2 3.5c1.8 0 2.8 2 2.8 4zM12 7.5c2.5 0 4.5-.7 4.5-2.3 0-1-.7-1.7-1.7-1.7-1.8 0-2.8 2-2.8 4z" />)
+export const FlameIcon = icon(<path d="M12 3.5c.5 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2 1-3.5 2-4.5.3 1.5 1 2.2 1.8 2.5-.3-3.5.2-6.5 1.7-8.5z" />)
 export const DumbbellIcon = icon(<path d="M9 12h6M6.5 6.5v11M9 5v14M15 5v14M17.5 6.5v11M4 9.5v5M20 9.5v5" />)
 export const ChartIcon = icon(<path d="M4 20h16M7 16v-4M12 16V5M17 16V9" />)
 export const SparkIcon = icon(<path d="M11 4.5 12.8 10l5.7 2-5.7 2L11 19.5 9.2 14l-5.7-2 5.7-2zM18.5 3.5v4M16.5 5.5h4" />)

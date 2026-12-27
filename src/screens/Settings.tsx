@@ -36,7 +36,7 @@ export function SettingsScreen() {
 
   return (
     <>
-      <Header title="Настройки" />
+      <Header title="Настройки" backBtn />
       <Page>
         <SectionTitle>Оформление</SectionTitle>
         <AppearanceCard />
@@ -117,7 +117,7 @@ export function SettingsScreen() {
             </>
           )}
         </Card>
-        <p className="px-1 pt-2 text-center text-xs text-muted">Зал · все данные только на этом устройстве</p>
+        <p className="px-1 pt-2 text-center text-xs text-muted">Hevy Pro · все данные только на этом устройстве</p>
       </Page>
     </>
   )

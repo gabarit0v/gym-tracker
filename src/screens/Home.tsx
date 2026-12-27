@@ -10,6 +10,8 @@ import { nextInRotation } from '../lib/rotation'
 import { sessionSetCount, sessionVolume } from '../lib/stats'
 import { DAY, dayKey, fmtDate, fmtDuration, weekStart } from '../lib/dates'
 import { Button, Card, Empty, Header, Page, Rolling, SectionTitle, Sheet, Skeleton, tons } from '../components/ui'
+import { Brand } from '../components/Brand'
+import { FreshRecap, RecapSection } from '../components/RecapCards'
 import { confirmDialog } from '../components/dialog'
 import { CalendarIcon, CheckIcon, DumbbellIcon, NextIcon, PlayIcon } from '../components/icons'
 import { go } from '../router'
@@ -35,14 +37,14 @@ export function HomeScreen() {
   if (!savedPrograms || !savedSessions)
     return (
       <>
-        <Header title="Зал" />
+        <Header title={<Brand />} />
         <Page><Skeleton heights={[220, 132, 76, 76]} /></Page>
       </>
     )
 
   return (
     <>
-      <Header title="Зал" />
+      <Header title={<Brand />} />
       <Page>
         {active ? (
           <Card className="hero p-5">
@@ -63,7 +65,7 @@ export function HomeScreen() {
               <>
                 <p className="text-2xl font-bold tracking-tight">Соберём программу?</p>
                 <p className="mt-1 mb-4 text-muted">Программ в ротации нет. Создай программу или начни пустую тренировку.</p>
-                <Button variant="primary" className="min-h-14 w-full text-lg" onClick={() => go('/programs')}>К программам</Button>
+                <Button variant="primary" className="min-h-14 w-full text-lg" onClick={() => go('/programs')}>К тренировкам</Button>
               </>
             )}
             <div className="mt-2 flex gap-2">
@@ -73,6 +75,7 @@ export function HomeScreen() {
           </Card>
         )}
 
+        <FreshRecap sessions={done} />
         {done.length > 0 && <WeekCard sessions={done} />}
 
         {needBackup && (
@@ -97,6 +100,8 @@ export function HomeScreen() {
             </Button>
           </Card>
         )}
+
+        <RecapSection sessions={done} />
 
         <SectionTitle>История</SectionTitle>
         {done.slice(0, 30).map((s) => (

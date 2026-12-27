@@ -61,6 +61,8 @@
 
 :root {
   color-scheme: dark;
+  --rim: rgb(255 255 255 / 0.3);
+  --rim-soft: rgb(255 255 255 / 0.09);
   --sh-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
   --sh-float: 0 2px 6px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.7);
 }
@@ -116,6 +118,8 @@
   --color-series-7: #6a4ce2;
   --color-series-8: #ec4647;
   --color-series-other: #8b93a0;
+  --rim: rgb(255 255 255 / 0.95);
+  --rim-soft: rgb(120 110 100 / 0.16);
   --sh-soft: 0 1px 2px rgb(40 30 20 / 0.04), 0 10px 30px -18px rgb(40 30 20 / 0.14);
   --sh-float: 0 1px 4px rgb(40 30 20 / 0.08), 0 14px 36px -14px rgb(40 30 20 / 0.28);
 }
@@ -219,6 +223,34 @@ input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-app
 /* the main card on the home screen: a soft light in the accent color */
 .hero { background: radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 70%) var(--color-card); }
 
+/* ---------- Liquid glass ----------
+   Web pages cannot use Apple's own Liquid Glass (it bends the picture behind it, Safari has no such effect),
+   so its look is built from what works everywhere: blur, bright rims and a lens moved by a spring (src/lib/lens.ts). */
+.liquid {
+  background: var(--color-card);
+  box-shadow: var(--sh-float), inset 0 0 0 1px var(--rim-soft), inset 0 1px 1px var(--rim), inset 0 -1px 1px var(--rim-soft);
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .liquid {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--color-card) 62%, transparent), color-mix(in srgb, var(--color-card) 80%, transparent));
+    -webkit-backdrop-filter: blur(18px) saturate(1.9);
+    backdrop-filter: blur(18px) saturate(1.9);
+  }
+}
+.lens { background: color-mix(in srgb, var(--color-accent) 12%, transparent); }
+/* the bright glass rim of the lens fades in while a finger holds it */
+.lens::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(160deg, var(--rim), transparent 40%, transparent 65%, var(--rim-soft));
+  box-shadow: inset 0 0 0 1px var(--rim), inset 0 2px 6px var(--rim-soft), 0 8px 24px -8px rgb(0 0 0 / 0.35);
+  opacity: 0.25;
+  transition: opacity 260ms ease-out;
+}
+.lens-on::after { opacity: 1; }
+
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
@@ -243,7 +275,7 @@ button, .tap, .tap-soft {
   user-select: none;
   -webkit-user-select: none;
 }
-button:not(:disabled):active, .tap:active { transform: scale(0.94); transition-duration: 90ms; }
+button:not(:disabled, .no-press):active, .tap:active { transform: scale(0.94); transition-duration: 90ms; }
 .tap-soft:not(:disabled):active { transform: scale(0.98); transition-duration: 90ms; }
 
 /* screen change: content slides in from the side we are moving to, tabs just rise a little.

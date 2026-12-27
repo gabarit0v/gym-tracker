@@ -156,6 +156,8 @@ export interface Settings {
   lastBackupAt?: number
   ai: AiSettings
   appearance: Appearance
+  /** opened monthly and yearly reports, ids like "2026-11" and "2026" */
+  recapSeen: string[]
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -166,4 +168,5 @@ export const DEFAULT_SETTINGS: Settings = {
   prefill: 'suggested',
   ai: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite' },
   appearance: DEFAULT_APPEARANCE,
+  recapSeen: [],
 }

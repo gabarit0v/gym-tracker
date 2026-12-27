@@ -1,15 +1,23 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import type { Program } from '../db/types'
-import { Button, Card, Empty, Header, IconButton, Page, Skeleton } from '../components/ui'
+import { startWorkout } from '../db/workout'
+import { Button, Card, Empty, Header, IconButton, Page, SectionTitle, Skeleton } from '../components/ui'
 import { promptDialog } from '../components/dialog'
-import { DownIcon, DumbbellIcon, UpIcon } from '../components/icons'
+import { DownIcon, DumbbellIcon, PlayIcon, PlusIcon, UpIcon } from '../components/icons'
+import { plural } from '../lib/plural'
 import { uid } from '../lib/id'
 import { go } from '../router'
 
 export function ProgramsScreen() {
   const saved = useLiveQuery(() => db.programs.orderBy('order').toArray(), [])
   const programs = saved ?? []
+  const active = useLiveQuery(() => db.sessions.where('status').equals('active').count(), [], 0) > 0
+
+  const start = async (programId?: number, dayId?: string) => {
+    await startWorkout(programId, dayId)
+    go('/workout')
+  }
 
   const create = async () => {
     const name = await promptDialog('Название программы', `Программа ${programs.length + 1}`)
@@ -32,27 +40,31 @@ export function ProgramsScreen() {
   if (!saved)
     return (
       <>
-        <Header title="Программы" />
+        <Header title="Тренировки" />
         <Page><Skeleton heights={[40, 110, 110]} /></Page>
       </>
     )
 
   return (
     <>
-      <Header title="Программы" right={<Button variant="ghost" onClick={() => go('/exercises')}>Упражнения</Button>} />
+      <Header title="Тренировки" right={<Button variant="ghost" onClick={() => go('/exercises')}>Упражнения</Button>} />
       <Page flip={programs.map((p) => p.id).join()}>
+        {!active && (
+          <Button className="flex min-h-14 w-full items-center justify-center gap-2 bg-card text-lg shadow-soft" onClick={() => start()}><PlusIcon size={22} />Начать пустую тренировку</Button>
+        )}
+        <SectionTitle>Программы</SectionTitle>
         <p className="px-1 text-sm text-muted">
-          Ротация идёт сверху вниз по всем дням программ с галочкой «в ротации». Порядок меняется стрелками.
+          {active ? 'Тренировка уже идёт. Заверши её, чтобы начать другую.' : 'Нажми на день, чтобы начать его, или на название, чтобы изменить программу. Очередь на главной идёт сверху вниз.'}
         </p>
         {programs.map((p, i) => (
           <Card key={p.id} flip={p.id}>
             <div className="flex items-center gap-2">
               <button className="tap-soft min-w-0 flex-1 text-left" onClick={() => go(`/programs/${p.id}`)}>
                 <p className="text-xl font-bold tracking-tight">{p.name}</p>
-                <span className="mt-2 flex flex-wrap gap-1.5 text-sm">
-                  {p.days.map((d) => <span key={d.id} className="rounded-full bg-card2 px-3 py-1">{d.name}</span>)}
-                  {!p.days.length && <span className="text-muted">нет дней</span>}
-                  {!p.inRotation && <span className="rounded-full bg-warn/12 px-3 py-1 text-warn">вне ротации</span>}
+                <span className="text-sm text-muted">
+                  {p.days.length ? `${p.days.length} ${plural(p.days.length, 'день', 'дня', 'дней')}` : 'нет дней'}
+                  {!p.inRotation && <span className="text-warn"> · вне ротации</span>}
+                  <span className="text-accent"> · Изменить</span>
                 </span>
               </button>
               <div className="flex flex-col">
@@ -60,6 +72,17 @@ export function ProgramsScreen() {
                 <IconButton label="Ниже" disabled={i === programs.length - 1} className="text-muted" onClick={() => move(p, 1)}><DownIcon /></IconButton>
               </div>
             </div>
+            {p.days.length > 0 && (
+              <div className="mt-3 space-y-2">
+                {p.days.map((d) => (
+                  <button key={d.id} disabled={active} onClick={() => start(p.id, d.id)} className="tap-soft flex min-h-13 w-full items-center gap-3 rounded-2xl bg-card2 px-4 text-left disabled:opacity-60">
+                    <span className="min-w-0 flex-1 font-semibold">{d.name}</span>
+                    <span className="text-sm text-muted">{d.exercises.length} упр</span>
+                    {!active && <PlayIcon size={18} className="shrink-0 text-accent" />}
+                  </button>
+                ))}
+              </div>
+            )}
           </Card>
         ))}
         {!programs.length && <Empty icon={<DumbbellIcon size={30} />} title="Программ пока нет">Создай первую: дни, упражнения и порядок настроишь дальше.</Empty>}

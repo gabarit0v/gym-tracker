@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { back } from '../router'
+import { useLens } from '../lib/lens'
 import { bump, haptic, useFlip, useLeave } from '../lib/motion'
 import { BackIcon, CloseIcon } from './icons'
 
@@ -46,7 +47,7 @@ export function SectionTitle({ children }: { children: ReactNode }) {
  * Sticky top bar. Main screens (no back button) get a large title under the bar,
  * which moves into the bar once it is scrolled away. The glass background appears only over content.
  */
-export function Header({ title, backBtn, right }: { title: string; backBtn?: boolean; right?: ReactNode }) {
+export function Header({ title, backBtn, right }: { title: ReactNode; backBtn?: boolean; right?: ReactNode }) {
   const large = !backBtn
   const bar = useRef<HTMLElement>(null)
   const mark = useRef<HTMLDivElement>(null)
@@ -339,26 +340,24 @@ function SheetBody({ onClose, title, children }: { onClose: () => void; title: s
 
 export function Segmented<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
   const at = options.findIndex(([v]) => v === value)
+  const { lens, row, hover, bind, handled } = useLens({ count: options.length, index: at, grow: 1.06, onSelect: (i) => options[i][0] !== value && onChange(options[i][0]) })
+  const lit = hover ?? at
   return (
-    <div className="relative grid auto-cols-fr grid-flow-col rounded-2xl bg-fg/8 p-1">
-      {at >= 0 && (
-        <div className="absolute inset-1">
-          <div className="t-spring h-full rounded-xl bg-thumb shadow-soft" style={{ width: `${100 / options.length}%`, transform: `translateX(${at * 100}%)` }} />
-        </div>
-      )}
-      {options.map(([v, l]) => (
-        <button
-          key={v}
-          aria-pressed={value === v}
-          onClick={() => {
-            if (v !== value) haptic()
-            onChange(v)
-          }}
-          className={`relative min-h-11 rounded-xl px-1 text-sm leading-tight font-semibold ${value === v ? 'text-fg' : 'text-muted'}`}
-        >
-          {l}
-        </button>
-      ))}
+    <div className="rounded-2xl bg-fg/8 p-1">
+      {/* pan-y: a vertical swipe still scrolls the page */}
+      <div ref={row} {...bind} className="relative grid touch-pan-y auto-cols-fr grid-flow-col select-none">
+        <div ref={lens} className={`absolute inset-y-0 left-0 rounded-xl bg-thumb shadow-soft ${at < 0 && hover === null ? 'opacity-0' : ''}`} style={{ width: `${100 / options.length}%` }} />
+        {options.map(([v, l], i) => (
+          <button
+            key={v}
+            aria-pressed={value === v}
+            onClick={() => !handled() && onChange(v)}
+            className={`no-press relative min-h-11 rounded-xl px-1 text-sm leading-tight font-semibold ${i === lit ? 'text-fg' : 'text-muted'}`}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
