@@ -62,6 +62,8 @@ create table if not exists public.posts (
   created_at timestamptz not null default now(),
   constraint posts_photo_paths_check check (public.photo_paths_ok(photo_paths, user_id, id))
 );
+-- 'all' = everybody who may see this person, 'followers' = accepted followers only, even when the profile is open
+alter table public.posts add column if not exists visibility text not null default 'all' check (visibility in ('all', 'followers'));
 create index if not exists posts_user_idx on public.posts (user_id, created_at desc);
 create index if not exists posts_created_idx on public.posts (created_at desc);
 
@@ -94,6 +96,13 @@ language sql stable security definer set search_path = '' as $$
   )
 $$;
 
+-- myself, or a person whose accepted follower I am
+create or replace function public.i_follow(target uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select target = auth.uid()
+    or exists (select 1 from public.follows f where f.follower_id = auth.uid() and f.followee_id = target and f.status = 'accepted')
+$$;
+
 create or replace function public.post_is_fresh(created timestamptz) returns boolean
 language sql stable set search_path = '' as $$
   select created > now() - make_interval(days => public.post_retention_days())
@@ -101,7 +110,8 @@ $$;
 
 create or replace function public.can_see_post(post uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from public.posts p where p.id = post and public.post_is_fresh(p.created_at) and public.can_see_user(p.user_id))
+  select exists (select 1 from public.posts p where p.id = post and public.post_is_fresh(p.created_at) and public.can_see_user(p.user_id)
+    and (p.visibility = 'all' or public.i_follow(p.user_id)))
 $$;
 
 create or replace function public.is_my_post(post uuid) returns boolean
@@ -127,8 +137,8 @@ language sql stable security definer set search_path = '' as $$
   select
     (select count(*)::int from public.follows f where f.followee_id = target and f.status = 'accepted'),
     (select count(*)::int from public.follows f where f.follower_id = target and f.status = 'accepted'),
-    case when public.can_see_user(target) then (select count(*)::int from public.posts p where p.user_id = target and public.post_is_fresh(p.created_at)) end,
-    case when public.can_see_user(target) then (select coalesce(sum((p.summary ->> 'volume')::numeric), 0) from public.posts p where p.user_id = target and public.post_is_fresh(p.created_at)) end
+    case when public.can_see_user(target) then (select count(*)::int from public.posts p where p.user_id = target and public.post_is_fresh(p.created_at) and (p.visibility = 'all' or public.i_follow(target))) end,
+    case when public.can_see_user(target) then (select coalesce(sum((p.summary ->> 'volume')::numeric), 0) from public.posts p where p.user_id = target and public.post_is_fresh(p.created_at) and (p.visibility = 'all' or public.i_follow(target))) end
   where public.my_role() is not null
 $$;
 
@@ -189,7 +199,7 @@ grant insert (user_id, username, display_name, bio, avatar_path, is_private) on 
 grant update (username, display_name, bio, avatar_path, is_private) on public.profiles to authenticated;
 grant insert (follower_id, followee_id) on public.follows to authenticated;
 grant update (status) on public.follows to authenticated;
-grant insert (id, user_id, started_at, duration_min, title, notes, summary, photo_paths) on public.posts to authenticated;
+grant insert (id, user_id, started_at, duration_min, title, notes, summary, photo_paths, visibility) on public.posts to authenticated;
 grant insert (post_id, user_id) on public.likes to authenticated;
 grant insert (post_id, user_id, text) on public.comments to authenticated;
 grant insert (user_id, overview, history), update (user_id, overview, history) on public.training to authenticated;
@@ -231,7 +241,9 @@ create policy "either side ends a follow" on public.follows
 
 drop policy if exists "read visible posts" on public.posts;
 create policy "read visible posts" on public.posts
-  for select to authenticated using (public.post_is_fresh(created_at) and public.can_see_user(user_id));
+  for select to authenticated using (
+    public.post_is_fresh(created_at) and public.can_see_user(user_id) and (visibility = 'all' or public.i_follow(user_id))
+  );
 drop policy if exists "publish own posts" on public.posts;
 create policy "publish own posts" on public.posts
   for insert to authenticated with check (user_id = (select auth.uid()) and (select public.my_role()) is not null);
@@ -279,7 +291,7 @@ create policy "stop sharing own training" on public.training
 -- security_invoker: a view obeys the rules of the person who reads it.
 drop view if exists public.post_cards;
 create view public.post_cards with (security_invoker = true) as
-  select p.id, p.user_id, p.started_at, p.duration_min, p.title, p.notes, p.summary, p.photo_paths, p.created_at,
+  select p.id, p.user_id, p.started_at, p.duration_min, p.title, p.notes, p.summary, p.photo_paths, p.created_at, p.visibility,
     a.username, a.display_name, a.avatar_path,
     (select count(*)::int from public.likes l where l.post_id = p.id) as like_count,
     (select count(*)::int from public.comments c where c.post_id = p.id) as comment_count,

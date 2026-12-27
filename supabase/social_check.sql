@@ -11,6 +11,7 @@ declare
   guest uuid := '00000000-0000-4000-a000-00000000000d'; -- has a login but no role
   pa uuid := '00000000-0000-4000-b000-00000000000a';
   pb uuid := '00000000-0000-4000-b000-00000000000b';
+  pf uuid := '00000000-0000-4000-b000-00000000000d'; -- open profile, post for followers only
   old uuid := '00000000-0000-4000-b000-00000000000c';
   s text := '''{"volume": 100, "exercises": []}''';
   cases text[][];
@@ -29,6 +30,9 @@ begin
     (pb, boris, now(), 'b', '{"volume": 50, "exercises": []}', '{}');
   insert into public.posts (id, user_id, started_at, title, summary, created_at)
     values (old, boris, now(), 'old', '{"volume": 1, "exercises": []}', now() - interval '31 days');
+  insert into public.posts (id, user_id, started_at, title, summary, photo_paths, visibility)
+    values (pf, boris, now(), 'f', '{"volume": 7, "exercises": []}', array[boris || '/' || pf || '/1.webp'], 'followers');
+  insert into storage.objects (bucket_id, name) values ('posts', boris || '/' || pf || '/1.webp');
   insert into storage.objects (bucket_id, name) values ('posts', anna || '/' || pa || '/1.webp'), ('avatars', anna || '/x.webp');
   insert into public.comments (post_id, user_id, text) values (pa, vera, 'hi');
   insert into public.training (user_id, overview, history) values (anna, '{}', '{}');
@@ -58,7 +62,7 @@ begin
     [boris::text, format('select 1 from public.posts where user_id = %L', anna), '0', 'закрытые посты не видны посторонним'],
     [boris::text, format('select 1 from public.post_cards where user_id = %L', anna), '0', 'закрытые посты не видны и через ленту'],
     [boris::text, format('select 1 from public.comments where post_id = %L', pa), '0', 'комментарии закрытого поста не видны'],
-    [boris::text, 'select 1 from storage.objects where bucket_id = ''posts''', '0', 'фото закрытого поста не видны'],
+    [boris::text, format('select 1 from storage.objects where bucket_id = ''posts'' and name like %L', anna || '/%'), '0', 'фото закрытого поста не видны'],
     [boris::text, format('select 1 from public.follows where followee_id = %L', anna), '0', 'подписчики закрытого профиля не видны'],
     [boris::text, format('select 1 from public.profile_stats(%L) where followers = 1 and workouts is null', anna), '1', 'статистика закрытого профиля скрыта'],
     [boris::text, format('insert into public.likes (post_id) values (%L)', pa), 'нет', 'невидимый пост не лайкнуть'],
@@ -81,6 +85,15 @@ begin
     [vera::text, format('select 1 from public.post_cards where in_feed and user_id = %L', boris), '0', 'в ленте нет тех, на кого не подписан'],
     [vera::text, format('select 1 from public.posts where user_id = %L', boris), '1', 'открытые посты видны, старше 30 дней нет'],
     [anna::text, format('select 1 from public.posts where user_id = %L', anna), '1', 'автор видит свои посты'],
+
+    [vera::text, format('select 1 from public.posts where id = %L', pf), '0', 'пост для подписчиков не виден остальным'],
+    [vera::text, format('select 1 from public.post_cards where id = %L', pf), '0', 'пост для подписчиков не виден остальным и через ленту'],
+    [vera::text, format('select 1 from storage.objects where name like %L', '%/' || pf || '/%'), '0', 'фото поста для подписчиков не видны остальным'],
+    [vera::text, format('insert into public.likes (post_id) values (%L)', pf), 'нет', 'пост для подписчиков остальным не лайкнуть'],
+    [vera::text, format('select 1 from public.profile_stats(%L) where workouts = 1 and volume = 50', boris), '1', 'пост для подписчиков не попадает в чужую статистику'],
+    [boris::text, format('select 1 from public.posts where id = %L', pf), '1', 'автор видит свой пост для подписчиков'],
+    [boris::text, format('insert into public.posts (started_at, title, summary, visibility) values (now(), ''x'', %s, ''nobody'')', s), 'нет', 'неизвестная видимость не проходит'],
+    [boris::text, format('update public.posts set visibility = ''all'' where id = %L', pf), 'нет', 'видимость опубликованного поста не меняется'],
 
     [boris::text, format('insert into public.posts (user_id, started_at, title, summary) values (%L, now(), ''x'', %s)', anna, s), 'нет', 'нельзя публиковать от чужого имени'],
     [boris::text, format('insert into public.posts (started_at, title, summary, created_at) values (now(), ''x'', %s, now() + interval ''1 year'')', s), 'нет', 'дату публикации не подделать'],
@@ -108,6 +121,8 @@ begin
     [boris::text, format('select 1 from public.posts where user_id = %L', anna), '0', 'после удаления посты снова скрыты'],
     [vera::text, format('insert into public.follows (followee_id) values (%L)', boris), '1', 'на открытый профиль можно подписаться'],
     [vera::text, format('select 1 from public.follows where followee_id = %L and status = ''accepted''', boris), '1', 'открытый профиль принимает сразу'],
+    [vera::text, format('select 1 from public.posts where id = %L', pf), '1', 'подписчик видит пост для подписчиков'],
+    [vera::text, format('select 1 from storage.objects where name like %L', '%/' || pf || '/%'), '1', 'подписчик видит фото поста для подписчиков'],
 
     [vera::text, format('insert into public.likes (post_id) values (%L)', pa), '1', 'видимый пост можно лайкнуть'],
     [vera::text, format('insert into public.likes (post_id, user_id) values (%L, %L)', pb, anna), 'нет', 'лайк от чужого имени не поставить'],
