@@ -42,7 +42,7 @@ function fit(sets: WorkSet[], n: number): WorkSet[] {
 export function doubleProgression(last: WorkSet[], cfg: ProgressionConfig): Suggestion {
   const working = last.filter((s) => s.reps > 0)
   if (working.length === 0) {
-    return { kind: 'first', sets: [], hint: 'Первый раз: подбери рабочий вес' }
+    return { kind: 'first', sets: [], hint: 'Упражнение выполняется впервые: подберите рабочий вес' }
   }
   const prev = fit(working, cfg.sets)
   const allTop = working.length >= cfg.sets && working.slice(0, cfg.sets).every((s) => s.reps >= cfg.repMax)
@@ -52,13 +52,13 @@ export function doubleProgression(last: WorkSet[], cfg: ProgressionConfig): Sugg
     return {
       kind: 'add-weight',
       sets: prev.map(() => ({ weight: next, reps: cfg.repMin })),
-      hint: `Все подходы на ${cfg.repMax}: +${cfg.weightStep} кг → ${next} × ${cfg.repMin}`,
+      hint: `Все подходы выполнены на ${cfg.repMax} повторов. Новый вес: ${next} кг (+${cfg.weightStep}), по ${cfg.repMin} повторов`,
     }
   }
   return {
     kind: 'add-reps',
     sets: prev.map((s) => ({ weight: s.weight, reps: s.reps >= cfg.repMax ? s.reps : Math.min(s.reps + 1, cfg.repMax) })),
-    hint: `Добавь по повтору до ${cfg.repMax}, потом прибавим вес`,
+    hint: `Добавьте по одному повтору в подходах. После ${cfg.repMax} повторов во всех подходах вес увеличится`,
   }
 }
 
@@ -96,7 +96,7 @@ export function deload(last: WorkSet[], cfg: ProgressionConfig, pct = 0.1): Sugg
   return {
     kind: 'deload',
     sets: prev.map(() => ({ weight: w, reps: cfg.repMax })),
-    hint: `3 тренировки без прогресса: разгрузка −${Math.round(pct * 100)}% → ${w} кг`,
+    hint: `Три тренировки без прогресса. Рекомендуется разгрузка: ${w} кг (−${Math.round(pct * 100)}%)`,
   }
 }
 

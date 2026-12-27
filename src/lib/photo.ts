@@ -28,7 +28,7 @@ export async function encode(toBlob: (type: string, quality: number) => Promise<
     const blob = await toBlob(type, quality)
     if (blob?.type === type) return { data: await blob.arrayBuffer(), type }
   }
-  throw new Error('Не получилось сжать фото')
+  throw new Error('Не удалось обработать фото')
 }
 
 /**
@@ -41,7 +41,7 @@ export async function compressPhoto(file: Blob, max: number, square = false): Pr
     // from-image: respect the rotation saved by the camera, it is lost together with the other hidden data
     img = await createImageBitmap(file, { imageOrientation: 'from-image' })
   } catch {
-    throw new Error('Этот файл не открывается как фото')
+    throw new Error('Этот файл не удалось открыть как фото')
   }
   const src = square ? cropSquare(img.width, img.height) : { x: 0, y: 0, side: 0 }
   const [sw, sh] = square ? [src.side, src.side] : [img.width, img.height]

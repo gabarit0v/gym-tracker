@@ -30,7 +30,7 @@ function Buttons({ id }: { id: string }) {
           <span className="absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent">{requests}</span>
         </IconButton>
       )}
-      <IconButton label="Найти людей" className="text-accent" onClick={() => go('/people')}><SearchIcon /></IconButton>
+      <IconButton label="Найти участников" className="text-accent" onClick={() => go('/people')}><SearchIcon /></IconButton>
     </>
   )
 }
@@ -45,9 +45,9 @@ function Feed({ me }: { me: Me }) {
           list={list}
           me={me.id}
           empty={
-            <Empty icon={<FeedIcon size={30} />} title="В ленте пока тихо">
-              <p className="mb-4">Подпишись на друзей, и здесь появятся их тренировки. Твои тоже будут тут.</p>
-              <Button variant="primary" onClick={() => go('/people')}>Найти людей</Button>
+            <Empty icon={<FeedIcon size={30} />} title="В ленте пока нет публикаций">
+              <p className="mb-4">Подпишитесь на других участников, чтобы видеть их тренировки. Ваши публикации также появятся здесь.</p>
+              <Button variant="primary" onClick={() => go('/people')}>Найти участников</Button>
             </Empty>
           }
         />

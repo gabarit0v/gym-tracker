@@ -50,11 +50,11 @@ export function ProgramsScreen() {
       <Header title="Тренировки" right={<Button variant="ghost" onClick={() => go('/exercises')}>Упражнения</Button>} />
       <Page flip={programs.map((p) => p.id).join()}>
         {!active && (
-          <Button className="flex min-h-14 w-full items-center justify-center gap-2 bg-card text-lg shadow-soft" onClick={() => start()}><PlusIcon size={22} />Начать пустую тренировку</Button>
+          <Button className="flex min-h-14 w-full items-center justify-center gap-2 bg-card text-lg shadow-soft" onClick={() => start()}><PlusIcon size={22} />Начать тренировку без программы</Button>
         )}
         <SectionTitle>Программы</SectionTitle>
         <p className="px-1 text-sm text-muted">
-          {active ? 'Тренировка уже идёт. Заверши её, чтобы начать другую.' : 'Нажми на день, чтобы начать его, или на название, чтобы изменить программу. Очередь на главной идёт сверху вниз.'}
+          {active ? 'Тренировка уже начата. Завершите её, чтобы начать другую.' : 'Нажмите на день, чтобы начать тренировку, или на название, чтобы изменить программу. Программы чередуются сверху вниз.'}
         </p>
         {programs.map((p, i) => (
           <Card key={p.id} flip={p.id}>
@@ -85,7 +85,7 @@ export function ProgramsScreen() {
             )}
           </Card>
         ))}
-        {!programs.length && <Empty icon={<DumbbellIcon size={30} />} title="Программ пока нет">Создай первую: дни, упражнения и порядок настроишь дальше.</Empty>}
+        {!programs.length && <Empty icon={<DumbbellIcon size={30} />} title="Программ пока нет">Создайте первую программу и добавьте в неё дни и упражнения.</Empty>}
         <Button variant="primary" className="w-full" onClick={create}>+ Новая программа</Button>
       </Page>
     </>

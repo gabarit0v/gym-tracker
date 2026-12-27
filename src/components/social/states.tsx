@@ -11,19 +11,19 @@ import { alertDialog } from '../dialog'
 
 /** What to show instead of data that could not be loaded */
 export function Problem({ error, onRetry }: { error: CloudError; onRetry: () => void }) {
-  if (error.kind === 'setup') return <Empty icon={<CloudIcon size={30} />} title="Раздел ещё не настроен">Владельцу нужно один раз выполнить шаги из supabase/SETUP.md. Остальное приложение работает как обычно.</Empty>
+  if (error.kind === 'setup') return <Empty icon={<CloudIcon size={30} />} title="Раздел ещё не настроен">Владельцу необходимо выполнить шаги из supabase/SETUP.md. Остальное приложение работает как обычно.</Empty>
   if (error.kind === 'login')
     return (
-      <Empty icon={<UserIcon size={30} />} title="Нужно войти заново">
-        <p className="mb-4">Вход в облако устарел.</p>
+      <Empty icon={<UserIcon size={30} />} title="Требуется повторный вход">
+        <p className="mb-4">Срок действия входа истёк.</p>
         <Button variant="primary" onClick={() => void signOut().then(() => go('/login'))}>Войти</Button>
       </Empty>
     )
   const offline = error.kind === 'offline'
   return (
-    <Empty icon={offline ? <OfflineIcon size={30} /> : <CloudIcon size={30} />} title={offline ? 'Нет сети' : 'Не получилось загрузить'}>
-      <p className="mb-4">{offline ? 'Тренировки записываются и без неё, а лента подождёт.' : error.message}</p>
-      <Button variant="primary" onClick={onRetry}>Попробовать ещё раз</Button>
+    <Empty icon={offline ? <OfflineIcon size={30} /> : <CloudIcon size={30} />} title={offline ? 'Нет подключения к интернету' : 'Не удалось загрузить'}>
+      <p className="mb-4">{offline ? 'Тренировки записываются и без интернета. Лента обновится, когда подключение восстановится.' : error.message}</p>
+      <Button variant="primary" onClick={onRetry}>Повторить попытку</Button>
     </Empty>
   )
 }
@@ -31,7 +31,7 @@ export function Problem({ error, onRetry }: { error: CloudError; onRetry: () => 
 /** A thin strip above data that is on the screen but may be out of date */
 export function StaleNote({ error }: { error: CloudError | null }) {
   if (!error) return null
-  return <Card className="flex items-center gap-3 py-3! text-sm text-muted"><OfflineIcon size={20} className="shrink-0" />{error.kind === 'offline' ? 'Нет сети, показываю то, что загружено раньше' : error.message}</Card>
+  return <Card className="flex items-center gap-3 py-3! text-sm text-muted"><OfflineIcon size={20} className="shrink-0" />{error.kind === 'offline' ? 'Нет подключения. Показаны ранее загруженные данные' : error.message}</Card>
 }
 
 export interface Me {
@@ -69,21 +69,21 @@ export function Waiting({ children }: { children?: ReactNode }) {
     setMsg(null)
     try {
       const a = await checkAccess()
-      if (a === 'rejected') await alertDialog('Заявку отклонили', 'Аккаунт удалён. Тренировки на этом телефоне остались. Если это ошибка, напиши владельцу и зарегистрируйся ещё раз.')
-      else if (a === 'in') await alertDialog('Доступ открыт', 'Лента, профиль и общие упражнения уже работают.')
-      else setMsg(a === 'waiting' ? 'Пока без ответа. Попробуй позже.' : 'Доступа пока нет.')
+      if (a === 'rejected') await alertDialog('Заявка отклонена', 'Аккаунт удалён. Тренировки на этом телефоне сохранены. Если это ошибка, свяжитесь с владельцем и подайте заявку повторно.')
+      else if (a === 'in') await alertDialog('Доступ открыт', 'Вам доступны лента, профиль и общая библиотека упражнений.')
+      else setMsg(a === 'waiting' ? 'Заявка ещё не рассмотрена. Проверьте позже.' : 'Доступ пока не предоставлен.')
     } catch (e) {
       const err = toCloudError(e)
-      setMsg(err.kind === 'login' ? 'Вход устарел, или заявку отклонили. Выйди и войди заново.' : `${err.message}. Попробуй ещё раз.`)
+      setMsg(err.kind === 'login' ? 'Срок действия входа истёк или заявка отклонена. Выйдите из аккаунта и войдите снова.' : `${err.message}. Повторите попытку.`)
     } finally {
       setBusy(false)
     }
   }
   return (
     <Empty icon={waiting ? <CheckIcon size={30} /> : <LockIcon size={30} />} title={waiting ? 'Заявка отправлена' : 'Доступ закрыт'}>
-      <p className="mb-4">{waiting ? 'Ожидай одобрения владельца. Тренировки, программы и статистика работают уже сейчас.' : 'Для этого аккаунта доступ не выдан. Напиши владельцу. Тренировки на телефоне работают как обычно.'}</p>
+      <p className="mb-4">{waiting ? 'Ожидайте одобрения владельца. Тренировки, программы и статистика доступны уже сейчас.' : 'Для этого аккаунта доступ не предоставлен. Обратитесь к владельцу. Тренировки на телефоне доступны как обычно.'}</p>
       <div className="space-y-2">
-        <Button variant="primary" className="w-full" disabled={busy} onClick={check}>{busy ? 'Проверяю…' : 'Проверить'}</Button>
+        <Button variant="primary" className="w-full" disabled={busy} onClick={check}>{busy ? 'Проверка…' : 'Проверить'}</Button>
         {children}
         <Button className="w-full" disabled={busy} onClick={() => void signOut()}>Выйти из аккаунта</Button>
       </div>
@@ -102,8 +102,8 @@ export function SocialGate({ children }: { children: (me: Me) => ReactNode }) {
   if (!me.signedIn)
     return (
       <Page>
-        <Empty icon={<UserIcon size={30} />} title="Войди, чтобы видеть друзей">
-          <p className="mb-4">Здесь тренировки тех, на кого ты подписан. Новый аккаунт одобряет владелец приложения.</p>
+        <Empty icon={<UserIcon size={30} />} title="Войдите в аккаунт">
+          <p className="mb-4">Здесь отображаются тренировки участников, на которых вы подписаны. Новые аккаунты одобряет владелец приложения.</p>
           <Button variant="primary" onClick={() => go('/login')}>Вход и регистрация</Button>
         </Empty>
       </Page>
@@ -112,8 +112,8 @@ export function SocialGate({ children }: { children: (me: Me) => ReactNode }) {
   if (me.profile === null)
     return (
       <Page>
-        <Empty icon={<UserIcon size={30} />} title="Создай профиль">
-          <p className="mb-4">Придумай ник, по нему тебя найдут друзья.</p>
+        <Empty icon={<UserIcon size={30} />} title="Создайте профиль">
+          <p className="mb-4">Выберите имя пользователя, по которому вас смогут найти другие участники.</p>
           <Button variant="primary" onClick={() => go('/profile/edit')}>Создать профиль</Button>
         </Empty>
       </Page>

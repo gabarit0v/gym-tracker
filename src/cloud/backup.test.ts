@@ -131,7 +131,7 @@ describe('the contents', () => {
     await b.turnOn()
     const { pack } = await import('../lib/vault')
     server.rows[0].payload = (await pack(JSON.stringify({ app: 'gym-tracker', version: 99, sessions: [] }))).payload
-    await expect(b.restoreCopy(server.rows[0])).rejects.toThrow(/новой версией/)
+    await expect(b.restoreCopy(server.rows[0])).rejects.toThrow(/новой версии/)
     expect(await db.sessions.count()).toBe(10)
   })
 })

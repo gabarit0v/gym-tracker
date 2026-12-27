@@ -32,7 +32,7 @@ export function ExercisePicker({ open, onClose, onPick, title = 'Выберит�
             <span className="shrink-0 text-sm text-muted">{MUSCLE_LABELS[e.muscle]}</span>
           </button>
         ))}
-        {!list.length && <p className="py-4 text-muted">Ничего не нашлось. Создай своё кнопкой выше.</p>}
+        {!list.length && <p className="py-4 text-muted">Ничего не найдено. Создайте упражнение кнопкой выше.</p>}
       </div>
       {creating && (
         <ExerciseForm

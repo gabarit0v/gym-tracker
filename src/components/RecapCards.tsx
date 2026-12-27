@@ -35,7 +35,7 @@ export function RecapRow({ period, sessions }: { period: Period; sessions: Sessi
     <Card onClick={() => go(`/recap/${period.id}`)} className="flex min-h-16 items-center gap-3">
       <div className="min-w-0 flex-1">
         <p className={`font-semibold ${period.kind === 'year' ? 'text-lg' : ''}`}>{period.kind === 'year' ? `Итоги: ${periodTitle(period)}` : periodTitle(period)}</p>
-        <p className="text-sm text-muted">{summary(period, sessions)}{isFinished(period, Date.now()) ? '' : ' · ещё идёт'}</p>
+        <p className="text-sm text-muted">{summary(period, sessions)}{isFinished(period, Date.now()) ? '' : ' · период не завершён'}</p>
       </div>
       <NextIcon size={20} className="shrink-0 text-muted" />
     </Card>

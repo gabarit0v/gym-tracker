@@ -64,7 +64,7 @@ export function ImportScreen() {
         {rows && !isBody && (
           <>
             <Card className="space-y-3">
-              <p className="text-sm text-muted">{preset ? `Формат распознан: ${preset}` : 'Формат не распознан, сопоставь колонки вручную'} · строк: {rows.length - 1}</p>
+              <p className="text-sm text-muted">{preset ? `Формат распознан: ${preset}` : 'Формат не распознан, сопоставьте колонки вручную'} · строк: {rows.length - 1}</p>
               {(Object.keys(IMPORT_FIELDS) as ImportField[]).map((f) => (
                 <Field key={f} label={IMPORT_FIELDS[f] + (REQUIRED.includes(f) ? ' *' : '')}>
                   <select className={inputCls} value={mapping[f] ?? ''} onChange={(e) => setMapping({ ...mapping, [f]: e.target.value || undefined })}>
@@ -75,7 +75,7 @@ export function ImportScreen() {
               ))}
               <Toggle label="Вес в фунтах (перевести в кг)" checked={lbs} onChange={setLbs} />
               <Toggle label="Разминку определить автоматически" checked={autoWarmup} onChange={setAutoWarmup} />
-              <p className="text-xs text-muted">Если ты вносил разминочные подходы как обычные: первые подходы с весом не больше 80% от рабочего пометятся как разминка и не будут портить подсказки прогрессии.</p>
+              <p className="text-xs text-muted">Для случаев, когда разминочные подходы записаны как обычные: первые подходы с весом не более 80% от рабочего будут отмечены как разминка и не повлияют на расчёт прогрессии.</p>
             </Card>
             {preview && (
               <Card className="space-y-2">
@@ -83,7 +83,7 @@ export function ImportScreen() {
                   Тренировок: <b>{preview.sessions.length}</b>, упражнений: <b>{preview.exerciseNames.length}</b>
                   {preview.skippedRows > 0 && <span className="text-muted">, пропущено строк: {preview.skippedRows}</span>}
                 </p>
-                <p className="text-sm text-muted">Для новых упражнений группа мышц, снаряд и диапазон повторов угадываются по названию и истории. Проверь их потом в разделе «Упражнения».</p>
+                <p className="text-sm text-muted">Для новых упражнений группа мышц, оборудование и диапазон повторов определяются по названию и истории. Проверьте их после переноса в разделе «Упражнения».</p>
                 <Button
                   variant="primary"
                   className="w-full"

@@ -14,12 +14,12 @@ const json = (body: unknown, status = 200) =>
 
 // The email is never mentioned here: the answer must not tell whether it is already registered.
 const REFUSED = {
-  invalid: 'Проверь почту, ник и пароль',
-  taken: 'Этот ник уже занят, выбери другой',
-  limit: 'Слишком много попыток. Попробуй через час',
-  full: 'Сейчас слишком много заявок ждут ответа. Попробуй позже',
-  password: 'Пароль слишком простой, придумай другой',
-  server: 'Не получилось отправить заявку. Попробуй позже',
+  invalid: 'Проверьте почту, имя пользователя и пароль',
+  taken: 'Это имя пользователя уже занято, выберите другое',
+  limit: 'Слишком много попыток. Повторите попытку через час',
+  full: 'Слишком много заявок ожидают рассмотрения. Повторите попытку позже',
+  password: 'Пароль слишком простой, выберите другой',
+  server: 'Не удалось отправить заявку. Повторите попытку позже',
 }
 const refuse = (error: keyof typeof REFUSED, status: number) => json({ error, message: REFUSED[error] }, status)
 

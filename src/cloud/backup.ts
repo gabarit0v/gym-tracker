@@ -87,12 +87,12 @@ async function save(userId: string, o: { manual?: boolean; force?: boolean }) {
   if (copies[0] && !o.force && hasShrunk(copies[0].workouts, workouts))
     return write(userId, { problem: { kind: 'shrunk', text: `На телефоне тренировок: ${workouts}, а в последней копии: ${copies[0].workouts}` } })
   // encrypted on another phone: an open copy from here would undo that
-  if (copies[0]?.crypto && s?.encrypted === undefined) return write(userId, { problem: { kind: 'locked', text: 'Копии зашифрованы, нужен пароль бэкапа' } })
+  if (copies[0]?.crypto && s?.encrypted === undefined) return write(userId, { problem: { kind: 'locked', text: 'Копии зашифрованы, требуется пароль резервной копии' } })
   const key = s?.encrypted ? await myKey(userId) : undefined
-  if (s?.encrypted && !key) return write(userId, { encrypted: undefined, problem: { kind: 'locked', text: 'Нужен пароль бэкапа' } })
+  if (s?.encrypted && !key) return write(userId, { encrypted: undefined, problem: { kind: 'locked', text: 'Требуется пароль резервной копии' } })
 
   const { payload, crypto } = await pack(JSON.stringify(data), key)
-  if (payload.length > MAX_SIZE) throw new CloudError('refused', 'Копия больше 5 МБ, облако её не примет. Скачай бэкап файлом')
+  if (payload.length > MAX_SIZE) throw new CloudError('refused', 'Размер копии превышает 5 МБ, сохранить её в облаке нельзя. Скачайте резервную копию файлом')
   await putCopy({ user_id: userId, day: dayKey(now), version: BACKUP_VERSION, workouts, crypto, payload })
   // the open copies are not needed once there is an encrypted one
   if (crypto && copies.some((c) => !c.crypto)) await deleteCopies(userId, true)
@@ -103,7 +103,7 @@ async function save(userId: string, o: { manual?: boolean; force?: boolean }) {
 
 const explain = (e: unknown) => {
   const err = toCloudError(e)
-  return err.kind === 'setup' ? new CloudError('setup', 'Облачный бэкап ещё не настроен на сервере: владельцу нужно выполнить пункт 7 из SETUP.md') : err
+  return err.kind === 'setup' ? new CloudError('setup', 'Облачное копирование ещё не настроено на сервере: владельцу необходимо выполнить пункт 7 из SETUP.md') : err
 }
 // one at a time
 let last: Promise<unknown> = Promise.resolve()
@@ -115,7 +115,7 @@ const inLine = <T>(f: () => Promise<T>): Promise<T> => {
 
 async function me() {
   const id = cloudEnabled ? await currentUserId() : null
-  if (!id) throw new CloudError('login', 'Нужно войти в аккаунт')
+  if (!id) throw new CloudError('login', 'Необходимо войти в аккаунт')
   return id
 }
 
@@ -224,7 +224,7 @@ const openWith = async (c: CopyInfo, payload: string, password?: string): Promis
 }
 const load = async (c: CopyInfo) => {
   const payload = await loadCopy(c.id).catch((e) => { throw explain(e) })
-  if (!payload) throw new CloudError('refused', 'Этой копии уже нет, открой список ещё раз')
+  if (!payload) throw new CloudError('refused', 'Эта копия удалена. Откройте список ещё раз')
   return payload
 }
 

@@ -18,7 +18,7 @@ export default defineConfig({
       manifest: {
         name: 'Hevy Pro',
         short_name: 'Hevy Pro',
-        description: 'Личный трекер тренировок без лимитов',
+        description: 'Дневник тренировок: программы, прогресс и статистика',
         lang: 'ru',
         theme_color: '#0b0d10',
         background_color: '#0b0d10',

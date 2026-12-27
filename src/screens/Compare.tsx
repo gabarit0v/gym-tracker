@@ -43,13 +43,13 @@ function Body({ id, me, exercise }: { id: string; me: Me; exercise?: string }) {
   const [period, setPeriod] = useState(chosen)
   const from = useMemo(() => fromDate(period), [period])
   const pairs = useMemo(() => (mine && theirs.data ? pairUp(exerciseLines(mine, from), exerciseLines(theirs.data, from)) : null), [mine, theirs.data, from])
-  if (theirs.data === null) return <Page><Empty icon={<LockIcon size={30} />} title="История не открыта">{person ? personName(person) : 'Этот человек'} пока не показывает прошлые тренировки. Это включается в профиле.</Empty></Page>
+  if (theirs.data === null) return <Page><Empty icon={<LockIcon size={30} />} title="История не открыта">{person ? personName(person) : 'Участник'} пока не открывает историю тренировок. Она включается в профиле.</Empty></Page>
   if (!theirs.data || !mine || !person || !pairs)
     return <Page>{theirs.error ? <Problem error={theirs.error} onRetry={theirs.reload} /> : <Skeleton heights={[190, 90, 90, 90]} />}</Page>
   const pick = (
     <Segmented value={period} onChange={(p) => { chosen = p; setPeriod(p) }} options={PERIODS} />
   )
-  const names: [string, string] = ['Ты', personName(person)]
+  const names: [string, string] = ['Вы', personName(person)]
   if (exercise !== undefined) return <One key={exercise} pair={pairs.find((p) => p.key === exercise)} names={names} pick={pick} period={period} />
   return (
     <Page>
@@ -58,7 +58,7 @@ function Body({ id, me, exercise }: { id: string; me: Me; exercise?: string }) {
       <Totals mine={totals(mine, from)} theirs={totals(theirs.data, from)} me={me.profile} person={person} />
       <SectionTitle>Общие упражнения{pairs.length ? ` (${pairs.length})` : ''}</SectionTitle>
       {pairs.map((p) => <PairCard key={p.key} pair={p} names={names} onClick={() => go(`/u/${id}/compare/${encodeURIComponent(p.key)}`)} />)}
-      {!pairs.length && <Empty icon={<ChartIcon size={30} />} title="Общих упражнений нет">Сравниваются упражнения с одинаковым названием. Попробуй период подлиннее.</Empty>}
+      {!pairs.length && <Empty icon={<ChartIcon size={30} />} title="Общих упражнений нет">Сравниваются упражнения с одинаковым названием. Выберите более длительный период.</Empty>}
       <Others mine={mine} theirs={theirs.data} from={from} pairs={pairs} name={names[1]} />
     </Page>
   )
@@ -78,7 +78,7 @@ function Totals({ mine, theirs, me, person }: { mine: ReturnType<typeof totals>;
   )
   return (
     <Card className="hero grid grid-cols-[1fr_auto_1fr] items-center gap-x-2 gap-y-2.5">
-      {side(me, 'Ты', 0)}
+      {side(me, 'Вы', 0)}
       <span />
       {side(person, personName(person), 1)}
       {rows.map(([label, a, b, f]) => (
@@ -138,15 +138,15 @@ function Others({ mine, theirs, from, pairs, name }: { mine: History; theirs: Hi
     )
   return (
     <>
-      {block('Есть только у тебя', rest(mine, 'mine'))}
-      {block(`Есть только у ${name}`, rest(theirs, 'theirs'))}
+      {block('Только у вас', rest(mine, 'mine'))}
+      {block(`Только у ${name}`, rest(theirs, 'theirs'))}
     </>
   )
 }
 
 function One({ pair, names, pick, period }: { pair?: Pair; names: [string, string]; pick: React.ReactNode; period: Period }) {
   const [metric, setMetric] = useState<Metric>(pair?.bodyweight ? 'reps' : 'e1rm')
-  if (!pair) return <Page>{pick}<Empty icon={<ChartIcon size={30} />} title="Нет данных за этот период">Кто-то из вас не делал это упражнение.</Empty></Page>
+  if (!pair) return <Page>{pick}<Empty icon={<ChartIcon size={30} />} title="Нет данных за этот период">Один из участников не выполнял это упражнение.</Empty></Page>
   const metrics: Metric[] = pair.bodyweight ? ['reps'] : ['e1rm', 'weight', 'volume', 'reps']
   const line = (l: ExerciseLine) => l.points.map((p) => ({ date: p.date, value: Math.round(p[metric] * 10) / 10 }))
   return (

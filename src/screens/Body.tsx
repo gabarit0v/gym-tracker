@@ -39,7 +39,7 @@ export function BodyScreen() {
             <LineSeries data={points} dataKey="value" id={field} unit={field === 'weight' ? ' кг' : ' см'} />
           </>
         ) : (
-          <Empty icon={<ChartIcon size={30} />} title="Нет записей">Запиши первое значение, и здесь появится график.</Empty>
+          <Empty icon={<ChartIcon size={30} />} title="Нет записей">Добавьте первое значение, чтобы увидеть график.</Empty>
         )}
       </Card>
       {[...entries].reverse().map((e) => (

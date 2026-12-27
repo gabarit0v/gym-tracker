@@ -43,7 +43,7 @@ export const PRESETS: ImportPreset[] = [
   },
   {
     id: 'self',
-    name: 'Этот трекер (CSV)',
+    name: 'Hevy Pro (CSV)',
     detect: (h) => (has(h, 'date', 'exercise', 'weight', 'reps') ? { date: 'date', workout: 'day', exercise: 'exercise', weight: 'weight', reps: 'reps', setType: 'type', rpe: 'rpe' } : null),
   },
 ]

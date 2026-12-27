@@ -32,7 +32,7 @@ export function ExercisesScreen() {
         <input className={`${inputCls} bg-card! shadow-soft`} placeholder="Поиск…" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button variant="primary" className="w-full" onClick={() => setEdit({ ...EMPTY })}>+ Своё упражнение</Button>
         {!all && <Skeleton heights={[200, 260]} />}
-        {all && !groups.size && <Empty icon={<DumbbellIcon size={30} />} title="Ничего не нашлось">Создай своё кнопкой выше.</Empty>}
+        {all && !groups.size && <Empty icon={<DumbbellIcon size={30} />} title="Ничего не найдено">Создайте упражнение кнопкой выше.</Empty>}
         {(Object.keys(MUSCLE_LABELS) as MuscleGroup[]).filter((m) => groups.has(m)).map((m) => (
           <div key={m}>
             <h2 className="px-1 pt-3 pb-2 text-lg font-bold tracking-tight">{MUSCLE_LABELS[m]}</h2>
@@ -62,7 +62,7 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
     0,
   )
   const save = async () => {
-    if (!v.name.trim()) return alertDialog('Введи название')
+    if (!v.name.trim()) return alertDialog('Введите название')
     if (v.repMin > v.repMax) return alertDialog('Минимум повторов больше максимума')
     const name = v.name.trim()
     const dup = await db.exercises.where('name').equalsIgnoreCase(name).first()
@@ -81,14 +81,14 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
   return (
     <Sheet open onClose={onClose} title={ex.id ? 'Упражнение' : 'Новое упражнение'}>
       <Field label="Название"><input className={inputCls} disabled={locked} value={v.name} onChange={(e) => setV({ ...v, name: e.target.value })} /></Field>
-      {locked && <p className="text-sm text-muted">Упражнение из общей базы: название, группу мышц и снаряд меняет владелец. Остальное (подходы, повторы, отдых, заметка) твоё.</p>}
+      {locked && <p className="text-sm text-muted">Упражнение из общей библиотеки: название, группу мышц и оборудование изменяет владелец. Подходы, повторы, отдых и заметку вы настраиваете самостоятельно.</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Группа мышц">
           <select className={inputCls} disabled={locked} value={v.muscle} onChange={(e) => setV({ ...v, muscle: e.target.value as MuscleGroup })}>
             {Object.entries(MUSCLE_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </Field>
-        <Field label="Снаряд">
+        <Field label="Оборудование">
           <select className={inputCls} disabled={locked} value={v.equipment} onChange={(e) => setV({ ...v, equipment: e.target.value as Equipment })}>
             {Object.entries(EQUIPMENT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
@@ -111,7 +111,7 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
           disabled={used > 0 || locked}
           onClick={async () => {
             const shared = cloudEnabled && !!ex.sharedId
-            if (!(await confirmDialog(shared ? 'Удалить упражнение из общей базы у ВСЕХ?' : 'Удалить упражнение?', { ok: 'Удалить', danger: true }))) return
+            if (!(await confirmDialog(shared ? 'Удалить упражнение из общей библиотеки для всех участников?' : 'Удалить упражнение?', { ok: 'Удалить', danger: true }))) return
             if (shared) {
               try {
                 await supabaseRemote.remove(ex.sharedId!)
@@ -123,7 +123,7 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
             onClose()
           }}
         >
-          {locked ? 'Общее упражнение: удаляет владелец' : used > 0 ? 'Используется в истории или программах' : 'Удалить'}
+          {locked ? 'Общее упражнение удаляет владелец' : used > 0 ? 'Используется в истории или программах' : 'Удалить'}
         </Button>
       )}
     </Sheet>

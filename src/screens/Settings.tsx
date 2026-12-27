@@ -35,8 +35,8 @@ export function SettingsScreen() {
 
   const restore = async (file?: File) => {
     if (!file) return
-    if (!(await confirmDialog('Восстановить из бэкапа?', { text: 'Восстановление ЗАМЕНИТ все текущие данные данными из файла.', ok: 'Заменить', danger: true }))) return
-    file.text().then(importJSON).then(() => alertDialog('Данные восстановлены'), (e) => alertDialog('Не получилось', e.message))
+    if (!(await confirmDialog('Восстановить данные из копии?', { text: 'Все текущие данные будут заменены данными из файла.', ok: 'Заменить', danger: true }))) return
+    file.text().then(importJSON).then(() => alertDialog('Данные восстановлены'), (e) => alertDialog('Не удалось выполнить', e.message))
   }
 
   return (
@@ -50,17 +50,17 @@ export function SettingsScreen() {
         <Card className="space-y-1">
           <Toggle label="Таймер отдыха" checked={s.restTimerEnabled} onChange={(v) => updateSettings({ restTimerEnabled: v })} />
           <Toggle label="Звук в конце отдыха" checked={s.timerSound} onChange={(v) => updateSettings({ timerSound: v })} />
-          <p className="pt-2 pb-1 text-sm text-muted">Что подставлять в подходы при старте</p>
-          <Segmented value={s.prefill} onChange={(v) => updateSettings({ prefill: v })} options={[['suggested', 'Подсказку прогрессии'], ['last', 'Прошлый раз']]} />
+          <p className="pt-2 pb-1 text-sm text-muted">Значения подходов в начале тренировки</p>
+          <Segmented value={s.prefill} onChange={(v) => updateSettings({ prefill: v })} options={[['suggested', 'Расчёт прогрессии'], ['last', 'Прошлый раз']]} />
         </Card>
 
         {cloudEnabled && accessOf(cloud) === 'in' && (
           <>
             <SectionTitle>Лента</SectionTitle>
             <Card className="space-y-2">
-              <p className="text-sm text-muted">Когда тренировка закончена</p>
+              <p className="text-sm text-muted">После завершения тренировки</p>
               <Segmented value={s.publish} onChange={(v) => updateSettings({ publish: v })} options={[['ask', 'Спрашивать'], ['auto', 'Публиковать сразу']]} />
-              <p className="text-sm text-muted">{s.publish === 'auto' ? 'Пост уйдёт сам, без фото и без личной заметки.' : 'После тренировки можно добавить фото и опубликовать, или ничего не делать.'}</p>
+              <p className="text-sm text-muted">{s.publish === 'auto' ? 'Тренировка публикуется автоматически, без фото и личной заметки.' : 'После тренировки приложение предложит добавить фото и опубликовать её.'}</p>
               {cloud.profile && <ShareTrainingToggle profile={cloud.profile} />}
             </Card>
           </>
@@ -81,17 +81,17 @@ export function SettingsScreen() {
         <SectionTitle>Данные</SectionTitle>
         <Card className="space-y-2">
           <p className="text-sm text-muted">
-            Последний файл бэкапа: {s.lastBackupAt ? fmtDate(s.lastBackupAt) : 'не было'}. Хранилище{' '}
-            {persisted === null ? '…' : persisted ? 'защищено от автоочистки' : 'может быть очищено браузером, делай бэкапы'}.
+            Последняя резервная копия: {s.lastBackupAt ? fmtDate(s.lastBackupAt) : 'не создавалась'}. Хранилище{' '}
+            {persisted === null ? '…' : persisted ? 'защищено от автоматической очистки' : 'может быть очищено браузером, регулярно сохраняйте копии'}.
           </p>
-          <Button variant="primary" className="w-full" onClick={exportJSON}>Скачать бэкап (JSON)</Button>
+          <Button variant="primary" className="w-full" onClick={exportJSON}>Скачать резервную копию (JSON)</Button>
           <label className="tap flex min-h-12 w-full cursor-pointer items-center justify-center rounded-2xl bg-card2 font-medium">
-            Восстановить из бэкапа
+            Восстановить из файла
             <input type="file" className="hidden" onChange={(e) => restore(e.target.files?.[0])} />
           </label>
           <Button className="w-full" onClick={exportCSV}>Экспорт подходов (CSV)</Button>
-          <Button className="w-full" onClick={() => go('/import')}>Импорт из Hevy / CSV</Button>
-          {demo && <Button className="w-full" onClick={async () => { if (await confirmDialog('Очистить демо-данные?', { text: 'Удалятся демо-программа и демо-история.', ok: 'Очистить', danger: true })) await clearDemoData() }}>Очистить демо-данные</Button>}
+          <Button className="w-full" onClick={() => go('/import')}>Перенос из Hevy и CSV</Button>
+          {demo && <Button className="w-full" onClick={async () => { if (await confirmDialog('Удалить демонстрационные данные?', { text: 'Будут удалены программа и история, созданные для примера.', ok: 'Удалить', danger: true })) await clearDemoData() }}>Удалить демонстрационные данные</Button>}
         </Card>
 
         {cloudEnabled && <CloudBlock />}
@@ -109,7 +109,7 @@ export function SettingsScreen() {
             ]}
           />
           {s.ai.provider === 'cloud' ? (
-            <p className="text-sm text-muted">Ключ хранится на сервере, вводить ничего не нужно. ИИ видит только данные этого устройства.</p>
+            <p className="text-sm text-muted">Ключ хранится на сервере, дополнительная настройка не требуется. ИИ получает только данные этого устройства.</p>
           ) : (
             <>
           <Field label="API-ключ (хранится только на этом устройстве)">
@@ -131,7 +131,7 @@ export function SettingsScreen() {
           </Field>
           <p className="text-sm text-muted">
             {s.ai.provider === 'gemini'
-              ? 'Ключ бесплатно: aistudio.google.com → Get API key. Если модель перестала работать, возьми актуальное имя flash-lite модели там же.'
+              ? 'Бесплатный ключ: aistudio.google.com → Get API key. Если модель перестала работать, укажите актуальное название модели flash-lite с того же сайта.'
               : 'Ключ: openrouter.ai → Keys. Модель openrouter/free сама выбирает бесплатную модель.'}
           </p>
             </>
@@ -140,10 +140,10 @@ export function SettingsScreen() {
           <p className="text-sm text-muted">
             {aiReady(s.ai, cloud.role)
               ? 'В начале тренировки ИИ получает её план, последние результаты и заметки к упражнениям и пишет короткие советы. Веса и повторы рассчитывает само приложение.'
-              : 'Заработают, когда ИИ будет подключён выше. До этого показывается расчёт прогрессии.'}
+              : 'Станут доступны после подключения ИИ выше. До этого показывается расчёт прогрессии.'}
           </p>
         </Card>
-        <p className="px-1 pt-2 text-center text-xs text-muted">Hevy Pro · данные живут на этом устройстве</p>
+        <p className="px-1 pt-2 text-center text-xs text-muted">Hevy Pro · данные хранятся на этом устройстве</p>
       </Page>
     </>
   )
@@ -166,7 +166,7 @@ function PlatesInput({ plates }: { plates: number[] }) {
   )
 }
 
-const ROLE_LABEL = { owner: 'владелец', admin: 'админ', member: 'участник' } as const
+const ROLE_LABEL = { owner: 'владелец', admin: 'администратор', member: 'участник' } as const
 
 function CloudBlock() {
   const cloud = useCloud()
@@ -199,7 +199,7 @@ function CloudBlock() {
               Вход выполнен: <b>{cloud.email}</b> ({cloud.role ? ROLE_LABEL[cloud.role] : '—'})
             </p>
             <p className="text-sm text-muted">
-              Общая библиотека упражнений{canShareExercises(cloud.role) ? '. Новые упражнения, которые ты создаёшь, попадают всем' : ' приходит сюда, твои упражнения остаются у тебя'}. История и программы хранятся на этом устройстве, в ленту уходит только то, что ты публикуешь.
+              Общая библиотека упражнений{canShareExercises(cloud.role) ? '. Созданные вами упражнения доступны всем участникам' : ' загружается автоматически, ваши упражнения остаются только у вас'}. История и программы хранятся на этом устройстве, в ленту попадает только то, что вы публикуете.
               {cloud.lastSyncAt ? ` Последняя синхронизация: ${fmtDate(cloud.lastSyncAt)}.` : ''}
             </p>
             <Button variant="primary" className="w-full" disabled={busy} onClick={() => run(sync)}>Синхронизировать</Button>
@@ -209,13 +209,13 @@ function CloudBlock() {
               onClick={() =>
                 run(async () => {
                   const n = await markAllForPublishing()
-                  if (!n) return 'Все твои упражнения уже в общей базе.'
+                  if (!n) return 'Все ваши упражнения уже в общей библиотеке.'
                   const r = await runSync()
-                  return `Отправлено в общую базу: ${r.pushed}.`
+                  return `Отправлено в общую библиотеку: ${r.pushed}.`
                 })
               }
             >
-              Отправить мои упражнения в общую базу
+              Отправить мои упражнения в общую библиотеку
             </Button>}
             <Button className="w-full" disabled={busy} onClick={() => run(async () => void (await signOut()))}>Выйти</Button>
           </>
@@ -223,7 +223,7 @@ function CloudBlock() {
           <Waiting />
         ) : (
           <>
-            <p className="text-sm text-muted">Аккаунт нужен для ленты, подписок, общих упражнений и копии данных в облаке. Новый аккаунт одобряет владелец.</p>
+            <p className="text-sm text-muted">Аккаунт необходим для ленты, подписок, общей библиотеки упражнений и резервной копии в облаке. Новые аккаунты одобряет владелец.</p>
             <Button variant="primary" className="w-full" onClick={() => go('/login')}>Вход и регистрация</Button>
           </>
         )}
@@ -239,7 +239,7 @@ function AdminBlock() {
     <>
       <SectionTitle>Администрирование</SectionTitle>
       <Card onClick={() => go('/admin')} className="flex min-h-14 items-center gap-3">
-        <span className="flex-1 font-semibold">Заявки и люди</span>
+        <span className="flex-1 font-semibold">Заявки и участники</span>
         <CountBadge n={n} label="заявок" />
         <NextIcon size={20} className="shrink-0 text-muted" />
       </Card>

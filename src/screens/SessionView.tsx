@@ -82,7 +82,7 @@ export function SessionView({ id }: { id: number }) {
           variant="danger"
           className="w-full"
           onClick={async () => {
-            if (!(await confirmDialog('Удалить тренировку?', { text: isPublished(s) ? 'Она исчезнет из истории и статистики. Пост в ленте останется, его удаляют отдельно.' : 'Она исчезнет из истории и статистики.', ok: 'Удалить', danger: true }))) return
+            if (!(await confirmDialog('Удалить тренировку?', { text: isPublished(s) ? 'Она будет удалена из истории и статистики. Публикация в ленте останется, её можно удалить отдельно.' : 'Она будет удалена из истории и статистики.', ok: 'Удалить', danger: true }))) return
             await db.sessions.delete(id)
             back()
           }}

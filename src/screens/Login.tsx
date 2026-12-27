@@ -21,12 +21,12 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-3 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="px-1 pb-2">
         <h1 className="text-4xl font-bold tracking-tight"><Brand /></h1>
-        <p className="mt-2 text-muted">Дневник тренировок. Работает без сети, а с аккаунтом есть лента друзей и копия данных в облаке.</p>
+        <p className="mt-2 text-muted">Дневник тренировок. Работает без интернета. С аккаунтом доступны лента участников и резервная копия данных в облаке.</p>
       </div>
       {access === 'out' ? (
         <>
           <AuthForms />
-          <Button className="min-h-14 w-full" onClick={onDone}>Пропустить, пользоваться без аккаунта</Button>
+          <Button className="min-h-14 w-full" onClick={onDone}>Продолжить без аккаунта</Button>
         </>
       ) : (
         <>
@@ -97,7 +97,7 @@ function SignInForm() {
         <Field label="Почта"><EmailInput value={email} onChange={setEmail} /></Field>
         <Field label="Пароль"><PasswordInput value={password} onChange={setPassword} /></Field>
         <Problem text={error} />
-        <Button type="submit" variant="primary" className="min-h-14 w-full text-lg" disabled={busy || !email || !password}>{busy ? 'Вхожу…' : 'Войти'}</Button>
+        <Button type="submit" variant="primary" className="min-h-14 w-full text-lg" disabled={busy || !email || !password}>{busy ? 'Вход…' : 'Войти'}</Button>
       </form>
     </Card>
   )
@@ -120,7 +120,7 @@ function RegisterForm() {
     try {
       setAvatar(await compressPhoto(f, AVATAR_SIDE, true))
     } catch (e) {
-      await alertDialog('Не получилось', (e as Error).message)
+      await alertDialog('Не удалось выполнить', (e as Error).message)
     }
   }
   const submit = async (e: FormEvent) => {
@@ -134,7 +134,7 @@ function RegisterForm() {
       await register({ email, password, username, name, avatar }) // the screen changes by itself
     } catch (e) {
       const err = toCloudError(e)
-      setError(err.kind === 'offline' ? `${err.message}. Попробуй ещё раз. Если напишет, что ник занят, заявка уже дошла: открой «Вход».` : err.message)
+      setError(err.kind === 'offline' ? `${err.message}. Повторите попытку. Если появится сообщение, что имя пользователя занято, заявка уже получена: откройте «Вход».` : err.message)
       setBusy(false)
     }
   }
@@ -145,8 +145,8 @@ function RegisterForm() {
         {step === 1 ? (
           <>
             <Field label="Почта"><EmailInput value={email} onChange={setEmail} /></Field>
-            <Field label="Пароль, от 8 знаков"><PasswordInput fresh value={password} onChange={setPassword} /></Field>
-            <p className="text-sm text-muted">Почту видит только владелец приложения. Запиши пароль: восстановить его из приложения нельзя.</p>
+            <Field label="Пароль (не менее 8 знаков)"><PasswordInput fresh value={password} onChange={setPassword} /></Field>
+            <p className="text-sm text-muted">Почту видит только владелец приложения. Запишите пароль: восстановить его в приложении невозможно.</p>
           </>
         ) : (
           <>
@@ -157,14 +157,14 @@ function RegisterForm() {
               </button>
               <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
             </div>
-            <Field label="Ник, по нему тебя находят"><input className={inputCls} value={username} maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" placeholder="например, ivan_lift" onChange={(e) => setUsername(e.target.value.trim())} /></Field>
-            <Field label="Имя, можно пропустить"><input className={inputCls} value={name} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Имя пользователя (латиницей)"><input className={inputCls} value={username} maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" placeholder="например, ivan_lift" onChange={(e) => setUsername(e.target.value.trim())} /></Field>
+            <Field label="Имя (необязательно)"><input className={inputCls} value={name} maxLength={40} autoComplete="name" onChange={(e) => setName(e.target.value)} /></Field>
           </>
         )}
         <Problem text={error} />
         <div className="flex gap-2">
           {step === 2 && <Button type="button" className="min-h-14" disabled={busy} onClick={() => { setStep(1); setError(null) }}>Назад</Button>}
-          <Button type="submit" variant="primary" className="min-h-14 flex-1 text-lg" disabled={busy}>{step === 1 ? 'Дальше' : busy ? 'Отправляю…' : 'Отправить заявку'}</Button>
+          <Button type="submit" variant="primary" className="min-h-14 flex-1 text-lg" disabled={busy}>{step === 1 ? 'Продолжить' : busy ? 'Отправка…' : 'Отправить заявку'}</Button>
         </div>
       </form>
     </Card>

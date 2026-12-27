@@ -51,7 +51,7 @@ export function HomeScreen() {
       <Page>
         {active ? (
           <Card className="hero p-5">
-            <p className="flex items-center gap-2 text-sm font-medium text-muted"><span className="h-2 w-2 rounded-full bg-accent" />Тренировка идёт</p>
+            <p className="flex items-center gap-2 text-sm font-medium text-muted"><span className="h-2 w-2 rounded-full bg-accent" />Тренировка начата</p>
             <p className="mt-1 mb-4 text-3xl font-bold tracking-tight">{active.dayName ?? 'Свободная тренировка'}</p>
             <Button variant="primary" className="flex min-h-14 w-full items-center justify-center gap-2 text-lg" onClick={() => go('/workout')}><PlayIcon size={20} />Продолжить</Button>
           </Card>
@@ -59,21 +59,21 @@ export function HomeScreen() {
           <Card className="hero p-5">
             {next ? (
               <>
-                <p className="text-sm font-medium text-muted">Сегодня по очереди</p>
+                <p className="text-sm font-medium text-muted">Следующая по программе</p>
                 <p className="mt-1 text-3xl font-bold tracking-tight">{next.dayName}</p>
                 <p className="mb-4 text-muted">{next.programName}</p>
                 <Button variant="primary" className="flex min-h-14 w-full items-center justify-center gap-2 text-lg" onClick={() => start(next.programId, next.dayId)}><PlayIcon size={20} />Начать тренировку</Button>
               </>
             ) : (
               <>
-                <p className="text-2xl font-bold tracking-tight">Соберём программу?</p>
-                <p className="mt-1 mb-4 text-muted">Программ в ротации нет. Создай программу или начни пустую тренировку.</p>
+                <p className="text-2xl font-bold tracking-tight">Создайте программу</p>
+                <p className="mt-1 mb-4 text-muted">В ротации нет программ. Создайте программу или начните тренировку без неё.</p>
                 <Button variant="primary" className="min-h-14 w-full text-lg" onClick={() => go('/programs')}>К тренировкам</Button>
               </>
             )}
             <div className="mt-2 flex gap-2">
               <Button className="flex-1" onClick={() => setChoose(true)}>Другой день</Button>
-              <Button className="flex-1" onClick={() => start()}>Пустая</Button>
+              <Button className="flex-1" onClick={() => start()}>Без программы</Button>
             </div>
           </Card>
         )}
@@ -82,9 +82,9 @@ export function HomeScreen() {
           {needBackup && (
             <Card className="ring-1 ring-warn/50">
               <p className="mb-3 text-sm">
-                {settings.lastBackupAt ? `Последний бэкап ${fmtDate(settings.lastBackupAt)}.` : 'Бэкапа ещё не было.'} Данные живут только на этом телефоне, сохрани копию.
+                {settings.lastBackupAt ? `Последняя резервная копия: ${fmtDate(settings.lastBackupAt)}.` : 'Резервная копия ещё не создана.'} Данные хранятся только на этом телефоне, рекомендуем сохранить копию.
               </p>
-              <Button className="w-full" onClick={exportJSON}>Скачать бэкап</Button>
+              <Button className="w-full" onClick={exportJSON}>Скачать резервную копию</Button>
             </Card>
           )}
         </HomeBackup>
@@ -93,14 +93,14 @@ export function HomeScreen() {
 
         {hasDemo && (
           <Card>
-            <p className="mb-3 text-sm text-muted">Сейчас показаны демо-данные: программа и полтора месяца истории для примера.</p>
+            <p className="mb-3 text-sm text-muted">Показаны демонстрационные данные: программа и полтора месяца истории для примера.</p>
             <Button
               className="w-full"
               onClick={async () => {
-                if (await confirmDialog('Очистить демо-данные?', { text: 'Удалятся демо-программа и демо-история.', ok: 'Очистить', danger: true })) await clearDemoData()
+                if (await confirmDialog('Удалить демонстрационные данные?', { text: 'Будут удалены программа и история, созданные для примера.', ok: 'Удалить', danger: true })) await clearDemoData()
               }}
             >
-              Очистить демо-данные
+              Удалить демонстрационные данные
             </Button>
           </Card>
         )}
@@ -121,10 +121,10 @@ export function HomeScreen() {
             <NextIcon size={20} className="shrink-0 text-muted" />
           </Card>
         ))}
-        {!done.length && <Empty icon={<CalendarIcon size={30} />} title="Пока пусто">Здесь появится каждая завершённая тренировка.</Empty>}
+        {!done.length && <Empty icon={<CalendarIcon size={30} />} title="История пуста">Здесь будут отображаться завершённые тренировки.</Empty>}
       </Page>
 
-      <Sheet open={choose} onClose={() => setChoose(false)} title="Выбери день">
+      <Sheet open={choose} onClose={() => setChoose(false)} title="Выберите день">
         {programs.map((p) => (
           <div key={p.id} className="space-y-2">
             <p className="text-sm text-muted">{p.name}</p>

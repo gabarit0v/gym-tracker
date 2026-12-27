@@ -23,7 +23,7 @@ export interface Member {
 
 async function admin<T>(body: object): Promise<T> {
   const token = await accessToken()
-  if (!token) throw new CloudError('login', 'Нужно войти заново')
+  if (!token) throw new CloudError('login', 'Требуется повторный вход')
   return callFunction<T>('admin', body, token)
 }
 export const listRequests = async () => (await admin<{ rows: SignupRequest[] }>({ action: 'list_requests' })).rows

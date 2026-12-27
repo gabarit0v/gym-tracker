@@ -16,7 +16,7 @@ export const isPublished = (s: Session, now = Date.now()) => !!s.postId && now -
 /** Saves a post to the queue and starts sending. Resolves as soon as it is saved, the network is not awaited. */
 export async function publishSession(session: Session, post: { title: string; notes: string; photos: Photo[] }) {
   const userId = await currentUserId()
-  if (!userId) throw new Error('Сначала войди в облако')
+  if (!userId) throw new Error('Сначала войдите в аккаунт')
   const [exercises, history] = await Promise.all([db.exercises.toArray(), db.sessions.where('status').equals('done').toArray()])
   await enqueuePost({
     userId,

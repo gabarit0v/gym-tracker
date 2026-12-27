@@ -217,7 +217,7 @@ function OverrideSheet({ ex, pe, onClose, onSave, onOpen, onLeave, canJoin, onRe
   }
   return (
     <Sheet open onClose={save} title={ex?.name ?? 'Упражнение'}>
-      <p className="text-sm text-muted">Пустое поле = значение из карточки упражнения ({ex?.sets}×{ex?.repMin}–{ex?.repMax}, {ex?.restSec}с).</p>
+      <p className="text-sm text-muted">Если поле пустое, используется значение из карточки упражнения ({ex?.sets}×{ex?.repMin}–{ex?.repMax}, {ex?.restSec}с).</p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Подходов"><NumField step="int" allowEmpty value={v.sets ?? null} placeholder={String(ex?.sets ?? '')} onChange={(n) => setV({ ...v, sets: n ?? undefined })} /></Field>
         <Field label="Отдых, сек"><NumField step="int" allowEmpty value={v.restSec ?? null} placeholder={String(ex?.restSec ?? '')} onChange={(n) => setV({ ...v, restSec: n ?? undefined })} /></Field>

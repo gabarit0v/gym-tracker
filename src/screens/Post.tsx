@@ -32,7 +32,7 @@ function Body({ id, me }: { id: string; me: Me }) {
   const [busy, setBusy] = useState(false)
 
   const remove = async (p: Post) => {
-    if (!(await confirmDialog('Удалить пост?', { text: 'Он исчезнет из ленты вместе с фото, лайками и комментариями. Тренировка останется в твоей истории.', ok: 'Удалить', danger: true }))) return
+    if (!(await confirmDialog('Удалить публикацию?', { text: 'Публикация будет удалена вместе с фото, отметками и комментариями. Тренировка останется в вашей истории.', ok: 'Удалить', danger: true }))) return
     setBusy(true)
     try {
       await deletePost(p)
@@ -42,12 +42,12 @@ function Body({ id, me }: { id: string; me: Me }) {
       back()
     } catch (e) {
       setBusy(false)
-      await alertDialog('Не удалилось', toCloudError(e).message)
+      await alertDialog('Не удалось удалить', toCloudError(e).message)
     }
   }
 
   if (post === undefined) return <Page>{error ? <Problem error={error} onRetry={reload} /> : <Skeleton heights={[240, 140, 140]} />}</Page>
-  if (!post) return <Page><Empty icon={<FeedIcon size={30} />} title="Поста нет">Его удалили, прошло 30 дней или профиль закрыт.</Empty></Page>
+  if (!post) return <Page><Empty icon={<FeedIcon size={30} />} title="Публикация недоступна">Она удалена, срок хранения (30 дней) истёк или профиль закрыт.</Empty></Page>
   const s = post.summary
   return (
     <Page>
@@ -90,7 +90,7 @@ function Body({ id, me }: { id: string; me: Me }) {
 
       <Comments post={post} me={me.id} onChange={reload} />
 
-      {post.user_id === me.id && <Button variant="danger" className="w-full" disabled={busy} onClick={() => remove(post)}>{busy ? 'Удаляю…' : 'Удалить пост'}</Button>}
+      {post.user_id === me.id && <Button variant="danger" className="w-full" disabled={busy} onClick={() => remove(post)}>{busy ? 'Удаление…' : 'Удалить публикацию'}</Button>}
 
       <Sheet open={photo !== null} onClose={() => setPhoto(null)} title={`Фото ${(photo ?? 0) + 1} из ${post.photo_paths.length}`}>
         {photo !== null && <RemoteImage bucket="posts" path={post.photo_paths[photo]} alt="Фото с тренировки" fit="contain" className="h-[65vh] rounded-2xl" />}

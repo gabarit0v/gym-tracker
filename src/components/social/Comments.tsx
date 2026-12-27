@@ -21,7 +21,7 @@ export function Comments({ post, me, onChange }: { post: Post; me: string; onCha
       await reload()
       onChange()
     } catch (e) {
-      await alertDialog('Не получилось', toCloudError(e).message)
+      await alertDialog('Не удалось выполнить', toCloudError(e).message)
     } finally {
       setBusy(false)
     }
@@ -38,7 +38,7 @@ export function Comments({ post, me, onChange }: { post: Post; me: string; onCha
         <p className="text-lg font-bold tracking-tight">Комментарии</p>
         {!data && !error && <Skeleton heights={[48]} />}
         {!data && error && <p className="text-sm text-muted">{error.message}</p>}
-        {data?.length === 0 && <p className="text-sm text-muted">Пока никто не написал.</p>}
+        {data?.length === 0 && <p className="text-sm text-muted">Комментариев пока нет.</p>}
         {data?.map((c) => (
           <div key={c.id} className="flex items-start gap-3">
             <button className="shrink-0 rounded-full" aria-label={personName(c)} onClick={() => go(`/u/${c.user_id}`)}><Avatar person={c} size={36} /></button>
@@ -52,7 +52,7 @@ export function Comments({ post, me, onChange }: { post: Post; me: string; onCha
           </div>
         ))}
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); send() }}>
-          <input className="h-12 min-w-0 flex-1 rounded-full bg-card2 px-4 outline-none focus:ring-2 focus:ring-accent" value={text} maxLength={500} enterKeyHint="send" placeholder="Написать…" aria-label="Комментарий" onChange={(e) => setText(e.target.value)} />
+          <input className="h-12 min-w-0 flex-1 rounded-full bg-card2 px-4 outline-none focus:ring-2 focus:ring-accent" value={text} maxLength={500} enterKeyHint="send" placeholder="Ваш комментарий…" aria-label="Комментарий" onChange={(e) => setText(e.target.value)} />
           <button type="submit" aria-label="Отправить" disabled={!text.trim() || busy} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-40"><SendIcon /></button>
         </form>
       </Card>

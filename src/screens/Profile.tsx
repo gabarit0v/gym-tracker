@@ -29,8 +29,8 @@ export function ProfileScreen() {
         {cloud.profile && <ShareTrainingCard profile={cloud.profile} />}
         {sessions ? <Totals sessions={sessions} /> : <Skeleton heights={[176]} />}
         <Row icon={<ChartIcon />} title="Статистика" text="Графики, рекорды, замеры тела" path="/stats" />
-        <Row icon={<SparkIcon />} title="ИИ-тренер" text="Спросить про тренировки и программу" path="/ai" />
-        <Row icon={<SlidersIcon />} title="Настройки" text="Оформление, таймер, бэкап, аккаунт" path="/settings" badge={requests} />
+        <Row icon={<SparkIcon />} title="ИИ-тренер" text="Вопросы о тренировках и программе" path="/ai" />
+        <Row icon={<SlidersIcon />} title="Настройки" text="Оформление, таймер, резервные копии, аккаунт" path="/settings" badge={requests} />
       </Page>
     </>
   )
@@ -51,7 +51,7 @@ function SocialHead() {
       </ProfileHead>
     )
   if (me.signedIn && me.profile === undefined) return me.error ? null : <Skeleton heights={[230]} />
-  return <Row icon={<UserIcon />} title={me.signedIn ? 'Создать профиль' : 'Вход и регистрация'} text="Лента друзей и публикация тренировок" path={me.signedIn ? '/profile/edit' : '/login'} />
+  return <Row icon={<UserIcon />} title={me.signedIn ? 'Создать профиль' : 'Вход и регистрация'} text="Лента участников и публикация тренировок" path={me.signedIn ? '/profile/edit' : '/login'} />
 }
 
 function Totals({ sessions }: { sessions: Parameters<typeof weekStreak>[0] }) {
@@ -59,7 +59,7 @@ function Totals({ sessions }: { sessions: Parameters<typeof weekStreak>[0] }) {
   const first = sessions.length ? Math.min(...sessions.map((s) => s.startedAt)) : null
   return (
     <Card className="hero p-5">
-      <p className="text-sm font-medium text-muted">{first ? `Тренировки с ${fmtDate(first)}` : 'Пока ни одной тренировки'}</p>
+      <p className="text-sm font-medium text-muted">{first ? `Тренировки с ${fmtDate(first)}` : 'Тренировок пока нет'}</p>
       <div className="mt-2 grid grid-cols-2 gap-3">
         <div>
           <Rolling intro text={String(sessions.length)} className="text-4xl font-bold tracking-tight" />
@@ -72,7 +72,7 @@ function Totals({ sessions }: { sessions: Parameters<typeof weekStreak>[0] }) {
       </div>
       <p className="mt-4 flex items-center gap-2 text-sm font-medium">
         <FlameIcon size={20} className="shrink-0 text-accent" />
-        {streak ? `${streak} ${plural(streak, 'неделя', 'недели', 'недель')} подряд с тренировками` : 'Потренируйся на этой неделе, и начнётся серия'}
+        {streak ? `${streak} ${plural(streak, 'неделя', 'недели', 'недель')} подряд с тренировками` : 'Проведите тренировку на этой неделе, чтобы начать серию'}
       </p>
     </Card>
   )

@@ -14,7 +14,7 @@ export interface VaultKey extends KeyInfo {
 }
 export class WrongPassword extends Error {
   constructor() {
-    super('Пароль бэкапа не подошёл')
+    super('Неверный пароль резервной копии')
   }
 }
 
@@ -67,7 +67,7 @@ export async function pack(text: string, key?: VaultKey): Promise<{ payload: str
 export async function unpack(payload: string, info: CryptoInfo | null, key?: VaultKey): Promise<string> {
   let bytes = fromBase64(payload)
   if (info) {
-    if (info.v !== 1) throw new Error('Копия сделана более новой версией приложения. Обнови приложение')
+    if (info.v !== 1) throw new Error('Копия создана в более новой версии приложения. Обновите приложение')
     if (!key) throw new WrongPassword()
     try {
       bytes = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64(info.iv) }, key.key, bytes))
@@ -76,6 +76,6 @@ export async function unpack(payload: string, info: CryptoInfo | null, key?: Vau
     }
   }
   const body = bytes.slice(1)
-  if (bytes[0] === 1 && typeof DecompressionStream === 'undefined') throw new Error('Этот браузер слишком старый, чтобы открыть копию. Обнови систему телефона')
+  if (bytes[0] === 1 && typeof DecompressionStream === 'undefined') throw new Error('Версия браузера не поддерживает открытие копии. Обновите систему телефона')
   return new TextDecoder().decode(bytes[0] === 1 ? await pipe(body, new DecompressionStream('gzip')) : body)
 }

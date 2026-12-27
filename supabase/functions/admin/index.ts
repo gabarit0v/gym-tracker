@@ -23,22 +23,22 @@ Deno.serve(async (req: Request) => {
   // who is calling: asked with the caller's own login, not with the service key
   const caller = createClient(url, open, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
   const { data: me, error: loginError } = await caller.auth.getUser()
-  if (loginError || !me.user) return json({ error: 'login', message: 'Нужно войти в аккаунт' }, 401)
+  if (loginError || !me.user) return json({ error: 'login', message: 'Необходимо войти в аккаунт' }, 401)
   const { data: role } = await caller.rpc('my_role')
-  if (role !== 'owner') return json({ error: 'forbidden', message: 'Это может только владелец' }, 403)
+  if (role !== 'owner') return json({ error: 'forbidden', message: 'Действие доступно только владельцу' }, 403)
 
   let body: { action?: string; user_id?: string; role?: string }
   try {
     body = (await req.json()) ?? {}
   } catch {
-    return json({ error: 'invalid', message: 'Непонятный запрос' }, 400)
+    return json({ error: 'invalid', message: 'Некорректный запрос' }, 400)
   }
   const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } })
   const fail = (message: string) => {
     console.error(body.action, message)
-    return json({ error: 'server', message: 'Сервер не смог это сделать. Попробуй ещё раз' }, 500)
+    return json({ error: 'server', message: 'Сервер не смог это сделать. Повторите попытку' }, 500)
   }
-  const gone = () => json({ error: 'gone', message: 'Этой заявки уже нет' }, 409)
+  const gone = () => json({ error: 'gone', message: 'Заявка уже обработана' }, 409)
 
   if (body.action === 'list_requests' || body.action === 'list_members') {
     const { data, error } = await db.rpc(body.action === 'list_requests' ? 'signup_list' : 'member_list')
@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const person = String(body.user_id ?? '')
-  if (!UUID.test(person)) return json({ error: 'invalid', message: 'Непонятный запрос' }, 400)
+  if (!UUID.test(person)) return json({ error: 'invalid', message: 'Некорректный запрос' }, 400)
   if (body.action === 'approve') {
     const { data, error } = await db.rpc('signup_approve', { person })
     return error ? fail(error.message) : data ? json({ ok: true }) : gone()
@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
   }
   if (body.action === 'set_role') {
     const { data, error } = await db.rpc('member_set_role', { person, new_role: String(body.role ?? '') })
-    return error ? fail(error.message) : data ? json({ ok: true }) : json({ error: 'invalid', message: 'Эту роль поменять нельзя' }, 400)
+    return error ? fail(error.message) : data ? json({ ok: true }) : json({ error: 'invalid', message: 'Эту роль изменить нельзя' }, 400)
   }
-  return json({ error: 'invalid', message: 'Непонятный запрос' }, 400)
+  return json({ error: 'invalid', message: 'Некорректный запрос' }, 400)
 })

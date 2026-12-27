@@ -110,7 +110,7 @@ function Overview({ sessions, exercises }: P) {
       <Segmented value={period} onChange={changePeriod} options={PERIODS.map(([k, l]) => [k, l] as [string, string])} />
       <p className="px-1 text-sm text-muted">
         {fmtDate(from)} — сегодня.{' '}
-        {prev ? 'Стрелки: изменение к такому же предыдущему периоду.' : weeksN ? 'Сравнения нет: предыдущий период ещё не вошёл в историю.' : 'За всё время.'}
+        {prev ? 'Стрелки: изменение к такому же предыдущему периоду.' : weeksN ? 'Сравнения нет: недостаточно данных за предыдущий период.' : 'За всё время.'}
       </p>
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Тренировок" value={String(cur.count)} delta={prev && <Delta cur={cur.count} prev={prev.count} />} sub={`${perWeek.toFixed(1)} в неделю`} />
@@ -164,7 +164,7 @@ function ExerciseList({ sessions, exercises }: P) {
       .filter((r) => r.h.length)
       .sort((a, b) => b.last!.date - a.last!.date)
   }, [sessions, exercises])
-  if (!rows.length) return <Empty icon={<ChartIcon size={30} />} title="Пока нет данных">Заверши первую тренировку, и здесь появится прогресс по упражнениям.</Empty>
+  if (!rows.length) return <Empty icon={<ChartIcon size={30} />} title="Пока нет данных">Завершите первую тренировку, чтобы увидеть прогресс по упражнениям.</Empty>
   return (
     <Card className="divide-y divide-line overflow-hidden p-0">
       {rows.map(({ e, h, last }) => (
@@ -186,7 +186,7 @@ function ExerciseList({ sessions, exercises }: P) {
 
 function PRFeed({ sessions, exercises }: P) {
   const prs = useMemo(() => personalRecords(sessions), [sessions])
-  if (!prs.length) return <Empty icon={<TrophyIcon size={30} />} title="Рекордов пока нет">Они появятся, когда побьёшь прошлые результаты.</Empty>
+  if (!prs.length) return <Empty icon={<TrophyIcon size={30} />} title="Рекордов пока нет">Рекорды появятся, когда вы превысите прошлые результаты.</Empty>
   return (
     <>
       {prs.slice(0, 200).map((p, i) => (

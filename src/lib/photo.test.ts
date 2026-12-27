@@ -28,6 +28,6 @@ describe('encode', () => {
     expect([p.type, photoExt(p)]).toEqual(['image/jpeg', 'jpg'])
   })
   it('says so when nothing works', async () => {
-    await expect(encode(async () => null)).rejects.toThrow('Не получилось сжать фото')
+    await expect(encode(async () => null)).rejects.toThrow('Не удалось обработать фото')
   })
 })

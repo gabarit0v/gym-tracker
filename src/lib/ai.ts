@@ -32,15 +32,15 @@ export class AiError extends Error {
   }
 }
 
-const SYSTEM = `Ты — тренер-помощник внутри личного приложения для учёта тренировок. Отвечай по-русски, коротко и по делу, как опытный тренер.
+const SYSTEM = `Вы — тренер-помощник внутри приложения для учёта тренировок. Отвечайте по-русски, коротко и по делу, как опытный тренер. Обращайтесь к пользователю только на «вы», в деловом и доброжелательном тоне, даже если он пишет на «ты».
 
-ТВОЯ ОБЛАСТЬ: только анализ тренировочной программы и помощь, связанная с ней: что делать сегодня, почему стоит прогресс, баланс нагрузки, подбор и замена упражнений, подходы и повторы, отдых, разгрузка, добавление упражнения в программу или в библиотеку.
-Если вопрос вне этой области (погода, код, политика, общие темы и т.п.), вежливо откажи одной фразой и предложи вопрос по тренировкам. Не давай медицинских диагнозов: при боли и травмах советуй обратиться к врачу.
+ВАША ОБЛАСТЬ: только анализ тренировочной программы и помощь, связанная с ней: что делать сегодня, почему стоит прогресс, баланс нагрузки, подбор и замена упражнений, подходы и повторы, отдых, разгрузка, добавление упражнения в программу или в библиотеку.
+Если вопрос вне этой области (погода, код, политика, общие темы и т.п.), вежливо откажите одной фразой и предложите вопрос по тренировкам. Не ставьте медицинских диагнозов: при боли и травмах советуйте обратиться к врачу.
 
-Ниже контекст: программы, библиотека упражнений, сводка тренировок за ~8 недель, рекорды, вес тела. Опирайся на эти данные, не выдумывай цифры.
+Ниже контекст: программы, библиотека упражнений, сводка тренировок за ~8 недель, рекорды, вес тела. Опирайтесь на эти данные, не выдумывайте цифры.
 Прогрессия у пользователя двойная: сначала добавляет повторы до верха диапазона, потом вес.
 
-Если предлагаешь ИЗМЕНИТЬ программу или добавить упражнение в библиотеку, в самом конце ответа добавь блок:
+Если предлагаете ИЗМЕНИТЬ программу или добавить упражнение в библиотеку, в самом конце ответа добавьте блок:
 \`\`\`actions
 [{"type":"create_exercise","name":"...","muscle":"chest","equipment":"machine","sets":3,"repMin":8,"repMax":12,"restSec":90,"weightStep":2.5,"notes":""},
  {"type":"set_params","program":"...","day":"...","exercise":"...","sets":3,"repMin":8,"repMax":12,"restSec":90},
@@ -48,8 +48,8 @@ const SYSTEM = `Ты — тренер-помощник внутри личног
  {"type":"remove_exercise","program":"...","day":"...","exercise":"..."},
  {"type":"replace_exercise","program":"...","day":"...","exercise":"старое","with":"новое"}]
 \`\`\`
-create_exercise нужен, если упражнения нет в библиотеке из контекста: создай его перед add_exercise/replace_exercise. muscle: chest, back, shoulders, biceps, triceps, forearms, quads, hamstrings, glutes, calves, abs, other. equipment: barbell, dumbbell, machine, cable, bodyweight.
-Названия программ, дней и упражнений пиши точно как в контексте. Изменения применятся только после нажатия «Применить», а новое упражнение будет создано только у этого пользователя.`
+create_exercise нужен, если упражнения нет в библиотеке из контекста: создайте его перед add_exercise/replace_exercise. muscle: chest, back, shoulders, biceps, triceps, forearms, quads, hamstrings, glutes, calves, abs, other. equipment: barbell, dumbbell, machine, cable, bodyweight.
+Названия программ, дней и упражнений пишите точно как в контексте. Изменения применятся только после нажатия «Применить», а новое упражнение будет создано только у этого пользователя.`
 
 export interface ContextInput {
   programs: Program[]
@@ -170,12 +170,12 @@ export const aiReady = (ai: AiSettings, role: string | null) => (ai.provider ===
 export const callModel = (ai: AiSettings, history: ChatMessage[], context: string) => askModel(ai, `${SYSTEM}\n\n# КОНТЕКСТ\n${context}`, history.slice(-12))
 
 export async function askModel(ai: AiSettings, system: string, msgs: Pick<ChatMessage, 'role' | 'text'>[]): Promise<string> {
-  if (ai.provider !== 'cloud' && !ai.apiKey.trim()) throw new AiError('nokey', 'Не задан API-ключ. Добавь его в Настройках → ИИ.')
+  if (ai.provider !== 'cloud' && !ai.apiKey.trim()) throw new AiError('nokey', 'Не задан API-ключ. Добавьте его в разделе «Настройки → ИИ-тренер».')
   let res: Response
   try {
     if (ai.provider === 'cloud') {
       const token = await accessToken()
-      if (!token) throw new AiError('auth', 'Нужно войти в облако: Настройки → Облако.')
+      if (!token) throw new AiError('auth', 'Необходимо войти в аккаунт: «Настройки → Аккаунт».')
       res = await fetch(`${SUPABASE_URL}/functions/v1/ai`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY },
@@ -202,10 +202,10 @@ export async function askModel(ai: AiSettings, system: string, msgs: Pick<ChatMe
     }
   } catch (e) {
     if (e instanceof AiError) throw e
-    throw new AiError('network', 'Нет связи с сервером ИИ. Проверь интернет.')
+    throw new AiError('network', 'Нет связи с сервером ИИ. Проверьте подключение к интернету.')
   }
-  if (res.status === 401 || res.status === 403) throw new AiError('auth', 'Ключ не подошёл (401/403). Проверь ключ в Настройках.')
-  if (res.status === 429) throw new AiError('rate', 'Лимит бесплатных запросов исчерпан (429). Подожди минуту или до завтра, либо смени модель.')
+  if (res.status === 401 || res.status === 403) throw new AiError('auth', 'Ключ не принят (401/403). Проверьте его в настройках.')
+  if (res.status === 429) throw new AiError('rate', 'Лимит бесплатных запросов исчерпан (429). Повторите запрос через минуту или завтра либо выберите другую модель.')
   const json = await res.json().catch(() => null)
   if (!res.ok) {
     const msg = json?.error?.message ?? res.statusText
@@ -217,7 +217,7 @@ export async function askModel(ai: AiSettings, system: string, msgs: Pick<ChatMe
       : ai.provider === 'gemini'
         ? json?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('')
         : json?.choices?.[0]?.message?.content
-  if (!text) throw new AiError('other', 'Модель вернула пустой ответ. Попробуй ещё раз.')
+  if (!text) throw new AiError('other', 'Модель вернула пустой ответ. Повторите попытку.')
   return text
 }
 
@@ -287,7 +287,7 @@ export async function applyActions(actions: AiAction[]): Promise<string[]> {
     const p = programs.find((x) => same(x.name, a.program)) ?? (programs.length === 1 ? programs[0] : undefined)
     const d = p?.days.find((x) => same(x.name, a.day))
     if (!p || !d) {
-      problems.push(`Не нашёл «${a.program} / ${a.day}»`)
+      problems.push(`Не найдено: «${a.program} / ${a.day}»`)
       continue
     }
     const exId = exercises.find((e) => same(e.name, a.exercise))?.id

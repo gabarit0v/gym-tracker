@@ -38,8 +38,8 @@ export function PublishCard({ session }: { session: Session }) {
       {fresh ? (
         <Card className="hero space-y-3">
           <div>
-            <p className="text-lg font-bold tracking-tight">Поделиться тренировкой?</p>
-            <p className="text-sm text-muted">{profile ? 'Можно добавить фото. Подписчики увидят упражнения, подходы и рекорды.' : 'Сначала создай профиль, это минута.'}</p>
+            <p className="text-lg font-bold tracking-tight">Опубликовать тренировку?</p>
+            <p className="text-sm text-muted">{profile ? 'Вы можете добавить фото. Подписчики увидят упражнения, подходы и рекорды.' : 'Для публикации необходимо создать профиль.'}</p>
           </div>
           <Button variant="primary" className="w-full" onClick={start}>{profile ? 'Опубликовать' : 'Создать профиль'}</Button>
         </Card>
@@ -62,7 +62,7 @@ function PublishForm({ session, isPrivate, onDone }: { session: Session; isPriva
 
   const pick = async (files: File[]) => {
     const room = POST_PHOTOS_MAX - photos.length
-    setBusy('Сжимаю фото…')
+    setBusy('Обработка фото…')
     let failed = 0
     // one after another: several camera photos at once may not fit into the memory of a phone
     for (const f of files.slice(0, room)) {
@@ -74,24 +74,24 @@ function PublishForm({ session, isPrivate, onDone }: { session: Session; isPriva
       }
     }
     setBusy(null)
-    if (failed) await alertDialog('Не все фото добавлены', `Не открылось: ${failed}. Попробуй другие снимки.`)
-    else if (files.length > room) await alertDialog(`Не больше ${POST_PHOTOS_MAX} фото`, 'Лишние не добавлены.')
+    if (failed) await alertDialog('Не все фото добавлены', `Не удалось открыть: ${failed}. Выберите другие снимки.`)
+    else if (files.length > room) await alertDialog(`Не более ${POST_PHOTOS_MAX} фото`, 'Лишние не добавлены.')
   }
   const publish = async () => {
-    setBusy('Публикую…')
+    setBusy('Публикация…')
     try {
       await publishSession(session, { title, notes, photos })
       onDone()
     } catch (e) {
       setBusy(null)
-      await alertDialog('Не получилось', (e as Error).message)
+      await alertDialog('Не удалось выполнить', (e as Error).message)
     }
   }
 
   return (
     <div className="space-y-3">
       <Field label="Название"><input className={inputCls} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} /></Field>
-      <Field label="Заметка, её увидят другие"><textarea className={areaCls} value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} /></Field>
+      <Field label="Заметка (видна другим участникам)"><textarea className={areaCls} value={notes} maxLength={1000} onChange={(e) => setNotes(e.target.value)} /></Field>
       <div className="grid grid-cols-4 gap-2">
         {photos.map((p, i) => <Thumb key={i} photo={p} onRemove={() => setPhotos(photos.filter((x) => x !== p))} />)}
         {photos.length < POST_PHOTOS_MAX && (
@@ -99,7 +99,7 @@ function PublishForm({ session, isPrivate, onDone }: { session: Session; isPriva
         )}
       </div>
       <input ref={file} type="file" accept="image/*" multiple className="hidden" onChange={(e) => { void pick([...(e.target.files ?? [])]); e.target.value = '' }} />
-      <p className="text-sm text-muted">{isPrivate ? 'Увидят принятые подписчики.' : 'Увидят все участники приложения.'} Место съёмки из фото удаляется. Через 30 дней пост исчезнет, тренировка останется у тебя.</p>
+      <p className="text-sm text-muted">{isPrivate ? 'Публикация доступна принятым подписчикам.' : 'Публикация доступна всем участникам приложения.'} Данные о месте съёмки удаляются из фото. Публикация хранится 30 дней, тренировка остаётся в вашей истории.</p>
       <Button variant="primary" className="min-h-14 w-full text-lg" disabled={!!busy} onClick={publish}>{busy ?? 'Опубликовать'}</Button>
     </div>
   )

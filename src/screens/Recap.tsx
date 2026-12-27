@@ -74,7 +74,7 @@ function Report({ period, r, finished, name }: { period: Period; r: Recap; finis
   return (
     <>
       <Card className="hero p-5">
-        <p className="text-sm font-medium text-muted">{finished ? (period.kind === 'year' ? 'Итоги года' : 'Итоги месяца') : 'Период ещё идёт, цифры растут'}</p>
+        <p className="text-sm font-medium text-muted">{finished ? (period.kind === 'year' ? 'Итоги года' : 'Итоги месяца') : 'Период не завершён, данные обновляются'}</p>
         <p className="mt-1 flex items-baseline gap-2">
           <Rolling intro text={String(r.totals.count)} className="text-6xl font-bold tracking-tight" />
           <span className="text-xl font-semibold">{workouts(r.totals.count)}</span>
@@ -114,7 +114,7 @@ function Report({ period, r, finished, name }: { period: Period; r: Recap; finis
         <>
           <SectionTitle>Рекорды</SectionTitle>
           <Card className="space-y-3">
-            <p className="flex items-center gap-2 text-sm text-muted"><TrophyIcon size={18} className="shrink-0 text-accent" />Побито за период: {r.prs.length}.{weights.length > 0 && ' Самые свежие новые веса:'}</p>
+            <p className="flex items-center gap-2 text-sm text-muted"><TrophyIcon size={18} className="shrink-0 text-accent" />Установлено за период: {r.prs.length}.{weights.length > 0 && ' Последние рекордные веса:'}</p>
             {weights.map((p) => (
               <Line key={p.exerciseId} title={name(p.exerciseId)} text={`${fmtShort(p.date)}, раньше ${kg(p.previous)} кг`} onClick={() => go(`/history/${p.sessionId}`)}>
                 <span className="font-bold tabular-nums">{kg(p.weight)} кг × {p.reps}</span>
@@ -138,7 +138,7 @@ function Report({ period, r, finished, name }: { period: Period; r: Recap; finis
         </>
       )}
 
-      <SectionTitle>Ещё немного</SectionTitle>
+      <SectionTitle>Дополнительно</SectionTitle>
       <Card className="space-y-3">
         {r.best && (
           <Line title="Самая тяжёлая тренировка" text={`${r.best.session.dayName ?? 'Тренировка'}, ${fmtShort(r.best.session.startedAt)}`} onClick={() => go(`/history/${r.best!.session.id}`)}>
@@ -146,7 +146,7 @@ function Report({ period, r, finished, name }: { period: Period; r: Recap; finis
           </Line>
         )}
         {r.favorite && (
-          <Line title="Любимое упражнение" text={name(r.favorite.exerciseId)}>
+          <Line title="Самое частое упражнение" text={name(r.favorite.exerciseId)}>
             <span className="flex items-center gap-1 font-bold tabular-nums"><FlameIcon size={18} className="text-accent" />{r.favorite.sets} {plural(r.favorite.sets, 'подход', 'подхода', 'подходов')}</span>
           </Line>
         )}

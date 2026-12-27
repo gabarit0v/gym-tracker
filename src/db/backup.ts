@@ -45,11 +45,11 @@ export async function exportJSON() {
 
 export async function importJSON(text: string) {
   if (!text.replace(/^\uFEFF/, '').trimStart().startsWith('{')) {
-    throw new Error('Выбран не тот файл. Нужен бэкап приложения (.json). Если это CSV из Hevy, его загружают через «Импорт из Hevy / CSV».')
+    throw new Error('Выбран не тот файл. Требуется резервная копия приложения (.json). Файл CSV из Hevy загружается в разделе «Перенос из Hevy и CSV».')
   }
   const data = JSON.parse(text)
-  if (data?.app !== 'gym-tracker' || !Array.isArray(data.sessions)) throw new Error('Это не бэкап этого приложения')
-  if (Number(data.version) > BACKUP_VERSION) throw new Error('Бэкап сделан более новой версией приложения. Закрой и открой приложение два раза, чтобы оно обновилось.')
+  if (data?.app !== 'gym-tracker' || !Array.isArray(data.sessions)) throw new Error('Этот файл не является резервной копией приложения')
+  if (Number(data.version) > BACKUP_VERSION) throw new Error('Копия создана в более новой версии приложения. Дважды закройте и откройте приложение, чтобы оно обновилось.')
   const current = await getSettings()
   await db.transaction('rw', [db.exercises, db.programs, db.sessions, db.body, db.kv], async () => {
     await Promise.all([db.exercises.clear(), db.programs.clear(), db.sessions.clear(), db.body.clear()])

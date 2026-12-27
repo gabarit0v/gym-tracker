@@ -26,7 +26,7 @@ export function ProfileEdit() {
         ) : me.signedIn ? (
           <Skeleton heights={[160, 280]} />
         ) : (
-          <Card className="space-y-3"><p>Сначала войди в облако.</p><Button variant="primary" className="w-full" onClick={() => go('/login')}>Войти</Button></Card>
+          <Card className="space-y-3"><p>Сначала войдите в аккаунт.</p><Button variant="primary" className="w-full" onClick={() => go('/login')}>Войти</Button></Card>
         )}
       </Page>
     </>
@@ -50,7 +50,7 @@ function Form({ id, profile }: { id: string; profile: Profile | null }) {
     try {
       setPhoto(await compressPhoto(f, AVATAR_SIDE, true))
     } catch (e) {
-      await alertDialog('Не получилось', (e as Error).message)
+      await alertDialog('Не удалось выполнить', (e as Error).message)
     }
   }
 
@@ -71,7 +71,7 @@ function Form({ id, profile }: { id: string; profile: Profile | null }) {
     } catch (e) {
       if (uploaded) void removeAvatar(uploaded)
       const err = e as CloudError
-      await alertDialog(err.kind === 'taken' ? 'Этот ник занят' : 'Не сохранилось', err.kind === 'taken' ? 'Придумай другой.' : err.message)
+      await alertDialog(err.kind === 'taken' ? 'Имя пользователя занято' : 'Не удалось сохранить', err.kind === 'taken' ? 'Выберите другое имя.' : err.message)
     } finally {
       setBusy(false)
     }
@@ -85,10 +85,10 @@ function Form({ id, profile }: { id: string; profile: Profile | null }) {
           <span className="absolute -right-1 -bottom-1 flex h-11 w-11 items-center justify-center rounded-full bg-accent text-on-accent shadow-soft"><CameraIcon size={22} /></span>
         </button>
         <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-        {cloud.email && <p className="text-sm text-muted">Почту {cloud.email} никто не видит</p>}
+        {cloud.email && <p className="text-sm text-muted">Почту {cloud.email} другие участники не видят</p>}
       </Card>
       <Card className="space-y-3">
-        <Field label="Ник, по нему тебя находят">
+        <Field label="Имя пользователя">
           <input className={inputCls} value={username} maxLength={20} autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="off" placeholder="например, ivan_lift" onChange={(e) => setUsername(e.target.value.trim())} />
         </Field>
         <p className={`text-sm ${badName ? 'text-danger' : 'text-muted'}`}>От 3 до 20 знаков: латинские буквы, цифры, точка и подчёркивание.</p>
@@ -101,9 +101,9 @@ function Form({ id, profile }: { id: string; profile: Profile | null }) {
       </Card>
       <Card>
         <Toggle label="Закрытый профиль" checked={isPrivate} onChange={setPrivate} />
-        <p className="text-sm text-muted">{isPrivate ? 'Тренировки видят только те, чей запрос ты принял.' : 'Тренировки видят все участники приложения. Посторонние не видят ничего.'}</p>
+        <p className="text-sm text-muted">{isPrivate ? 'Тренировки видят только участники, чей запрос вы приняли.' : 'Тренировки видят все участники приложения. Посторонние не видят ничего.'}</p>
       </Card>
-      <Button variant="primary" className="min-h-14 w-full text-lg" disabled={busy || !USERNAME.test(username)} onClick={save}>{busy ? 'Сохраняю…' : profile ? 'Сохранить' : 'Создать профиль'}</Button>
+      <Button variant="primary" className="min-h-14 w-full text-lg" disabled={busy || !USERNAME.test(username)} onClick={save}>{busy ? 'Сохранение…' : profile ? 'Сохранить' : 'Создать профиль'}</Button>
     </>
   )
 }

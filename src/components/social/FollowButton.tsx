@@ -11,7 +11,7 @@ export function FollowButton({ me, id, isPrivate, status, onChange }: { me: stri
   const [busy, setBusy] = useState(false)
   const tap = async () => {
     if (status === 'pending' && !(await confirmDialog('Отозвать запрос?', { ok: 'Отозвать' }))) return
-    if (status === 'accepted' && isPrivate && !(await confirmDialog('Отписаться?', { text: 'Профиль закрытый: чтобы вернуться, придётся снова отправить запрос.', ok: 'Отписаться', danger: true }))) return
+    if (status === 'accepted' && isPrivate && !(await confirmDialog('Отписаться?', { text: 'Это закрытый профиль: для повторной подписки потребуется новый запрос.', ok: 'Отписаться', danger: true }))) return
     setBusy(true)
     try {
       await (status === 'none' ? follow(me, id) : unfollow(me, id))
@@ -19,7 +19,7 @@ export function FollowButton({ me, id, isPrivate, status, onChange }: { me: stri
       for (const k of ['posts:', 'people:', 'training:']) forget(k)
       await onChange()
     } catch (e) {
-      await alertDialog('Не получилось', toCloudError(e).message)
+      await alertDialog('Не удалось выполнить', toCloudError(e).message)
     } finally {
       setBusy(false)
     }

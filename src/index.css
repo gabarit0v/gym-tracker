@@ -303,6 +303,10 @@ button, .tap, .tap-soft {
   user-select: none;
   -webkit-user-select: none;
 }
+/* a drag handle: the browser must not take the gesture for scrolling (the rule above beats touch-none) */
+[data-drag] {
+  touch-action: none;
+}
 button:not(:disabled, .no-press):active, .tap:active { transform: scale(0.94); transition-duration: 90ms; }
 .tap-soft:not(:disabled):active { transform: scale(0.98); transition-duration: 90ms; }
 

@@ -28,7 +28,7 @@ function PersonRow({ person, children }: { person: Person; children?: ReactNode 
 export function PeopleScreen() {
   return (
     <>
-      <Header title="Найти людей" backBtn />
+      <Header title="Поиск участников" backBtn />
       <SocialGate>{(me) => <Search me={me} />}</SocialGate>
     </>
   )
@@ -47,12 +47,12 @@ function Search({ me }: { me: Me }) {
     <Page>
       <div className="relative">
         <SearchIcon size={20} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-muted" />
-        <input className="h-13 w-full rounded-2xl bg-card pr-4 pl-12 shadow-soft outline-none focus:ring-2 focus:ring-accent" value={text} placeholder="Ник" aria-label="Ник" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search" onChange={(e) => setText(e.target.value)} />
+        <input className="h-13 w-full rounded-2xl bg-card pr-4 pl-12 shadow-soft outline-none focus:ring-2 focus:ring-accent" value={text} placeholder="Имя пользователя" aria-label="Имя пользователя" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="search" onChange={(e) => setText(e.target.value)} />
       </div>
       {data && <StaleNote error={error} />}
       {!data && (error ? <Problem error={error} onRetry={reload} /> : <Skeleton heights={[72, 72, 72]} />)}
       {list?.map((p) => <PersonRow key={p.user_id} person={p} />)}
-      {list && !list.length && <Empty icon={<UserIcon size={30} />} title="Никого не нашлось">{asked ? 'Проверь ник: он пишется латиницей.' : 'Другие участники ещё не создали профили.'}</Empty>}
+      {list && !list.length && <Empty icon={<UserIcon size={30} />} title="Никто не найден">{asked ? 'Проверьте имя пользователя: оно пишется латиницей.' : 'Другие участники ещё не создали профили.'}</Empty>}
     </Page>
   )
 }
@@ -74,7 +74,7 @@ function Requests({ me }: { me: Me }) {
       await (yes ? acceptFollower(me.id, p.user_id) : removeFollower(me.id, p.user_id))
       forget('people:')
     } catch (e) {
-      await alertDialog('Не получилось', toCloudError(e).message)
+      await alertDialog('Не удалось выполнить', toCloudError(e).message)
     }
     await reload()
   }
@@ -94,7 +94,7 @@ function Requests({ me }: { me: Me }) {
           </div>
         </Card>
       ))}
-      {data && !data.length && <Empty icon={<AddUserIcon size={30} />} title="Запросов нет">Они приходят, если твой профиль закрыт.</Empty>}
+      {data && !data.length && <Empty icon={<AddUserIcon size={30} />} title="Запросов нет">Запросы поступают, если ваш профиль закрыт.</Empty>}
     </Page>
   )
 }
@@ -110,12 +110,12 @@ export function FollowListScreen({ id, kind }: { id: string; kind: 'followers' |
 function FollowList({ id, kind, me }: { id: string; kind: 'followers' | 'following'; me: Me }) {
   const { data, error, reload } = useRemote(`people:${kind}:${id}`, () => (kind === 'followers' ? getFollowers(id) : getFollowing(id)))
   const drop = async (p: Person) => {
-    if (!(await confirmDialog(`Убрать @${p.username} из подписчиков?`, { text: me.profile.is_private ? 'Твои тренировки станут недоступны этому человеку. Уведомления не будет.' : 'Профиль у тебя открытый, поэтому тренировки всё равно видны всем участникам.', ok: 'Убрать', danger: true }))) return
+    if (!(await confirmDialog(`Убрать @${p.username} из подписчиков?`, { text: me.profile.is_private ? 'Ваши тренировки станут недоступны этому участнику. Уведомление не отправляется.' : 'Ваш профиль открыт, поэтому тренировки останутся видны всем участникам.', ok: 'Убрать', danger: true }))) return
     try {
       await removeFollower(me.id, p.user_id)
       forget('person:')
     } catch (e) {
-      await alertDialog('Не получилось', toCloudError(e).message)
+      await alertDialog('Не удалось выполнить', toCloudError(e).message)
     }
     await reload()
   }
@@ -128,7 +128,7 @@ function FollowList({ id, kind, me }: { id: string; kind: 'followers' | 'followi
           {kind === 'followers' && id === me.id ? <IconButton label="Убрать из подписчиков" className="text-muted" onClick={() => drop(p)}><CloseIcon size={20} /></IconButton> : undefined}
         </PersonRow>
       ))}
-      {data && !data.length && <Empty icon={<UserIcon size={30} />} title="Пока пусто">{id === me.id ? undefined : 'Закрытые профили в этом списке не показываются.'}</Empty>}
+      {data && !data.length && <Empty icon={<UserIcon size={30} />} title="Список пуст">{id === me.id ? undefined : 'Закрытые профили в этом списке не показываются.'}</Empty>}
     </Page>
   )
 }

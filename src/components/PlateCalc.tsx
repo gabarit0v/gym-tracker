@@ -34,8 +34,8 @@ export function PlateCalc({ open, onClose, initial }: { open: boolean; onClose: 
         {!r.perSide.length && <span className="text-muted">только гриф</span>}
       </div>
       <p className="text-2xl font-bold tabular-nums">{r.perSide.length ? r.perSide.map(kg).join(' + ') : '—'}</p>
-      {r.remainder !== 0 && <p className="text-sm text-warn">Точно не собрать: получится {kg(r.achieved)} кг</p>}
-      <p className="text-xs text-muted">Гриф и набор блинов меняются в Настройках.</p>
+      {r.remainder !== 0 && <p className="text-sm text-warn">Точный вес собрать нельзя, ближайший: {kg(r.achieved)} кг</p>}
+      <p className="text-xs text-muted">Вес грифа и набор блинов задаются в настройках.</p>
     </Sheet>
   )
 }

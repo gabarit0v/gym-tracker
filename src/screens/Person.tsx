@@ -35,7 +35,7 @@ function Person({ id, me }: { id: string; me: Me }) {
   const { data, error, reload } = useRemote(`person:${id}`, () => loadPerson(me.id, id))
   const mine = id === me.id
   if (data === undefined) return <Page>{error ? <Problem error={error} onRetry={reload} /> : <Skeleton heights={[250, 260]} />}</Page>
-  if (!data) return <Page><Empty icon={<UserIcon size={30} />} title="Такого профиля нет" /></Page>
+  if (!data) return <Page><Empty icon={<UserIcon size={30} />} title="Профиль не найден" /></Page>
   const hidden = !mine && data.profile.is_private && data.status !== 'accepted'
   const head = (total?: number) => (
     <ProfileHead profile={data.profile} stats={data.stats} total={total}>
@@ -48,7 +48,7 @@ function Person({ id, me }: { id: string; me: Me }) {
         <Page>
           <StaleNote error={error} />
           {head()}
-          <Empty icon={<LockIcon size={30} />} title="Закрытый профиль">{data.status === 'pending' ? 'Тренировки появятся, когда запрос примут.' : 'Подпишись, чтобы видеть тренировки.'}</Empty>
+          <Empty icon={<LockIcon size={30} />} title="Закрытый профиль">{data.status === 'pending' ? 'Тренировки станут доступны после одобрения запроса.' : 'Подпишитесь, чтобы видеть тренировки.'}</Empty>
         </Page>
       </PullToRefresh>
     )
@@ -72,17 +72,17 @@ function Open({ profile, me, head, error, reload }: { profile: Profile; me: Me; 
         {t && (
           <>
             <WeeksCard overview={t} />
-            {!mine && <LinkCard title="Сравнить" text="Твои результаты рядом, по упражнениям" people={[me.profile, profile]} onClick={() => go(`/u/${id}/compare`)} />}
+            {!mine && <LinkCard title="Сравнить" text="Ваши результаты рядом, по упражнениям" people={[me.profile, profile]} onClick={() => go(`/u/${id}/compare`)} />}
             <LinkCard title="Прошлые тренировки" text={t.since ? `Всего ${t.workouts}, с ${fmtDate(t.since)}` : undefined} onClick={() => go(`/u/${id}/history`)} />
             <Programs programs={t.programs} />
           </>
         )}
         {t === null && !mine && <p className="px-1 text-sm text-muted">График, программы и сравнение появятся, когда {personName(profile)} откроет историю в своём профиле.</p>}
-        <SectionTitle>Посты</SectionTitle>
+        <SectionTitle>Публикации</SectionTitle>
         <PostList
           list={list}
           me={me.id}
-          empty={<Empty icon={<DumbbellIcon size={30} />} title="Постов пока нет">{mine ? 'Закончи тренировку и нажми «Опубликовать».' : 'За последние 30 дней ничего не опубликовано.'}</Empty>}
+          empty={<Empty icon={<DumbbellIcon size={30} />} title="Публикаций пока нет">{mine ? 'Завершите тренировку и нажмите «Опубликовать».' : 'За последние 30 дней ничего не опубликовано.'}</Empty>}
         />
       </Page>
     </PullToRefresh>

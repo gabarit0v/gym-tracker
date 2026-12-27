@@ -66,7 +66,7 @@ export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks
           </svg>
         </div>
       </Reveal>
-      <p className="mt-1 h-5 text-sm text-muted">{sel ? `${sel.split('-').reverse().join('.')}: ${days.get(sel) ? `тренировок ${days.get(sel)}` : 'отдых'}` : 'Тапни по клетке, чтобы увидеть дату'}</p>
+      <p className="mt-1 h-5 text-sm text-muted">{sel ? `${sel.split('-').reverse().join('.')}: ${days.get(sel) ? `тренировок ${days.get(sel)}` : 'отдых'}` : 'Нажмите на клетку, чтобы увидеть дату'}</p>
     </div>
   )
 }

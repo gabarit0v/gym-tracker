@@ -60,15 +60,15 @@ const PERSON = 'user_id,username,display_name,avatar_path'
  */
 export async function call<T>(request: () => PromiseLike<{ data: unknown; error: unknown }>, timeout = 15000): Promise<T> {
   // without this an expired login would first try to renew itself for half a minute
-  if (navigator.onLine === false) throw new CloudError('offline', 'Нет сети')
+  if (navigator.onLine === false) throw new CloudError('offline', 'Нет подключения к интернету')
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<never>((_, no) => {
-    timer = setTimeout(() => no(new CloudError('offline', 'Сервер не отвечает')), timeout)
+    timer = setTimeout(() => no(new CloudError('offline', 'Сервер временно не отвечает')), timeout)
   })
   const work = async () => {
     const { data: auth, error: authError } = await supabase().auth.getSession()
     if (authError) throw authError
-    if (!auth.session) throw new CloudError('login', 'Нужно войти заново')
+    if (!auth.session) throw new CloudError('login', 'Требуется повторный вход')
     const { data, error } = await request()
     if (error) throw error
     return data as T

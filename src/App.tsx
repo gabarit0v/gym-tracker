@@ -72,7 +72,7 @@ function ActivePill() {
       onClick={() => go('/workout')}
       className="float-in pointer-events-auto flex h-14 w-full items-center justify-between rounded-full bg-accent pr-4 pl-6 font-semibold text-on-accent shadow-float"
     >
-      Тренировка идёт
+      Тренировка начата
       <span className="flex items-center gap-1 text-sm">Вернуться <NextIcon size={20} /></span>
     </button>
   )

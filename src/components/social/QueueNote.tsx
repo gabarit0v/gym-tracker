@@ -16,10 +16,10 @@ export function QueuedPost({ post }: { post: OutboxPost }) {
   return (
     <Card className={`space-y-3 ring-1 ${post.error ? 'ring-danger/50' : 'ring-warn/50'}`}>
       <p className="text-sm">
-        <b>{post.title}</b> {post.error ? `не опубликована: ${post.error}` : 'ждёт отправки. Уйдёт сама, когда появится сеть.'}
+        <b>{post.title}</b> {post.error ? `не опубликована: ${post.error}` : 'ждёт отправки. Публикация произойдёт автоматически при подключении к интернету.'}
       </p>
       <div className="flex gap-2">
-        <Button className="flex-1" disabled={busy} onClick={() => { setBusy(true); void sendOutbox(true).finally(() => setBusy(false)) }}>{busy ? 'Отправляю…' : 'Отправить сейчас'}</Button>
+        <Button className="flex-1" disabled={busy} onClick={() => { setBusy(true); void sendOutbox(true).finally(() => setBusy(false)) }}>{busy ? 'Отправка…' : 'Отправить сейчас'}</Button>
         <Button variant="danger" disabled={busy} onClick={() => dropQueued(post)}>Отменить</Button>
       </div>
     </Card>

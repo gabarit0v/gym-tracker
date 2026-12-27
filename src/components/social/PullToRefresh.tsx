@@ -69,7 +69,7 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
 
   return (
     <div className="relative min-h-[70vh]">
-      <div ref={ring} role="status" aria-label={busy ? 'Обновляю' : undefined} className="t-spring pointer-events-none absolute top-0 left-1/2 z-10 -ml-4 h-8 w-8 opacity-0" style={{ transform: 'translateY(-44px)' }}>
+      <div ref={ring} role="status" aria-label={busy ? 'Обновление' : undefined} className="t-spring pointer-events-none absolute top-0 left-1/2 z-10 -ml-4 h-8 w-8 opacity-0" style={{ transform: 'translateY(-44px)' }}>
         <div className={`h-full w-full rounded-full border-3 border-line border-t-accent ${busy ? 'spin' : ''}`} />
       </div>
       <div ref={box} className="t-spring">{children}</div>

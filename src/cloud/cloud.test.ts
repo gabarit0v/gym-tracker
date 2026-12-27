@@ -109,9 +109,9 @@ describe('registration', () => {
   })
   it('shows what the server says: a taken nick, too many attempts, not set up', async () => {
     answer(409, { error: 'taken', message: 'Этот ник уже занят' })
-    await expect(register(person)).rejects.toMatchObject({ kind: 'taken', message: 'Этот ник уже занят' })
+    await expect(register(person)).rejects.toMatchObject({ kind: 'taken', message: 'Это имя пользователя уже занято, выберите другое' })
     answer(429, { error: 'limit', message: 'Слишком много попыток' })
-    await expect(register(person)).rejects.toMatchObject({ message: 'Слишком много попыток' })
+    await expect(register(person)).rejects.toMatchObject({ message: 'Слишком много попыток. Повторите попытку через час' })
     for (const status of [404, 401]) {
       answer(status, { code: 'X', message: 'english text of the gateway' })
       await expect(register(person)).rejects.toMatchObject({ kind: 'setup' })

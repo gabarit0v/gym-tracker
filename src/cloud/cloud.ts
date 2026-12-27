@@ -54,12 +54,12 @@ export const accessOf = (c: Pick<CloudState, 'email' | 'role' | 'request'>): Acc
 
 const loginProblem = (e: { message: string; status?: number; code?: string }) => {
   if (e.code === 'invalid_credentials' || e.message === 'Invalid login credentials') return new CloudError('refused', 'Неверная почта или пароль')
-  if (e.status === 429) return new CloudError('refused', 'Слишком много попыток. Подожди несколько минут')
+  if (e.status === 429) return new CloudError('refused', 'Слишком много попыток. Подождите несколько минут')
   return toCloudError(e)
 }
 
 export async function signIn(email: string, password: string): Promise<Access> {
-  if (navigator.onLine === false) throw new CloudError('offline', 'Нет сети')
+  if (navigator.onLine === false) throw new CloudError('offline', 'Нет подключения к интернету')
   const { data, error } = await supabase().auth.signInWithPassword({ email: email.trim(), password })
   if (error) throw loginProblem(error)
   try {
@@ -92,8 +92,8 @@ export async function register(a: NewAccount): Promise<Access> {
   } catch (e) {
     const err = toCloudError(e)
     // the server does not say whether the email was registered before, so neither can we
-    if (err.kind === 'refused') throw new CloudError('refused', 'Войти не получилось. Если эта почта уже зарегистрирована, войди со старым паролем')
-    throw new CloudError(err.kind, `Заявка отправлена, но войти не получилось: ${err.message}. Открой «Вход»`)
+    if (err.kind === 'refused') throw new CloudError('refused', 'Не удалось войти. Если эта почта уже зарегистрирована, войдите с прежним паролем')
+    throw new CloudError(err.kind, `Заявка отправлена, но войти не удалось: ${err.message}. Откройте «Вход»`)
   }
   // without a role the server takes no files yet: the picture waits on the phone
   if (a.avatar) await db.kv.put({ key: AVATAR, value: { userId: read().userId, photo: a.avatar } })
@@ -105,7 +105,7 @@ export async function checkAccess(): Promise<Access | 'rejected'> {
   const before = read()
   if (!before.email) return 'out'
   const id = await signedInId()
-  if (!id) throw new CloudError('login', 'Нужно войти заново')
+  if (!id) throw new CloudError('login', 'Требуется повторный вход')
   const { role, request, deleted } = await getMyAccess(id)
   // signed out or changed the account meanwhile
   if (read().email !== before.email) return accessOf(read())

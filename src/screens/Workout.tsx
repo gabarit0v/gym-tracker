@@ -67,7 +67,7 @@ export function WorkoutScreen() {
       <>
         <Header title="Тренировка" backBtn />
         <Page>
-          <Empty icon={<DumbbellIcon size={30} />} title="Нет активной тренировки">Начни её с главного экрана.</Empty>
+          <Empty icon={<DumbbellIcon size={30} />} title="Нет активной тренировки">Начните тренировку с главного экрана.</Empty>
           <Button variant="primary" className="w-full" onClick={() => go('/')}>На главную</Button>
         </Page>
       </>
@@ -144,7 +144,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
 
   const finish = async () => {
     const doneSets = session.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)
-    if (!doneSets && !(await confirmDialog('Завершить без подходов?', { text: 'Ни одного отмеченного подхода.', ok: 'Завершить' }))) return
+    if (!doneSets && !(await confirmDialog('Завершить тренировку?', { text: 'Выполненных подходов нет.', ok: 'Завершить' }))) return
     closing.current = true
     stopTimer()
     await finishWorkout(session)
@@ -279,7 +279,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         })}
 
         {!session.exercises.length && (
-          <Empty icon={<DumbbellIcon size={30} />} title="Пока без упражнений">Добавь первое, и вес с прошлого раза подставится сам.</Empty>
+          <Empty icon={<DumbbellIcon size={30} />} title="Пока без упражнений">Добавьте первое упражнение. Вес с прошлой тренировки подставится автоматически.</Empty>
         )}
         <Button variant={session.exercises.length ? 'secondary' : 'primary'} className="w-full" onClick={() => setPicker(true)}>+ Добавить упражнение</Button>
         <textarea
@@ -335,9 +335,9 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         {settings.restTimerEnabled ? (
           <Toggle label="Таймер отдыха в этой тренировке" checked={!session.timerOff} onChange={(v) => setSession((s) => ({ ...s, timerOff: !v }))} />
         ) : (
-          <p className="text-sm text-muted">Таймер отдыха выключен в Настройках.</p>
+          <p className="text-sm text-muted">Таймер отдыха отключён в настройках.</p>
         )}
-        <Field label="Время начала (если забыл включить вовремя)">
+        <Field label="Время начала">
           <input
             type="datetime-local"
             className={inputCls}
@@ -349,7 +349,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
             }}
           />
         </Field>
-        <p className="text-sm text-muted">Тап по номеру подхода меняет тип: обычный → Р (разминка) → Д (дроп).</p>
+        <p className="text-sm text-muted">Нажатие на номер подхода меняет его тип: обычный → Р (разминка) → Д (дроп).</p>
         <Button variant="primary" className="w-full" onClick={finish}>Завершить</Button>
         <Button variant="danger" className="w-full" onClick={discard}>Удалить тренировку</Button>
       </Sheet>
