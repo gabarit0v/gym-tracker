@@ -21,7 +21,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-3 px-4 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="px-1 pb-2">
         <h1 className="text-4xl font-bold tracking-tight"><Brand /></h1>
-        <p className="mt-2 text-muted">Дневник тренировок. Работает без интернета. С аккаунтом доступны лента участников и резервная копия данных в облаке.</p>
+        {access === 'out' && <p className="mt-2 text-muted">Дневник тренировок. Работает без интернета. С аккаунтом доступны лента участников и резервная копия данных в облаке.</p>}
       </div>
       {access === 'out' ? (
         <>
@@ -30,8 +30,9 @@ export function Welcome({ onDone }: { onDone: () => void }) {
         </>
       ) : (
         <>
-          <Card><Waiting><Button className="w-full" onClick={onDone}>Перейти к тренировкам</Button></Waiting></Card>
+          <Card><Waiting /></Card>
           {access === 'waiting' && <HevyOffer onGo={onDone} />}
+          <Button className="min-h-14 w-full" onClick={onDone}>Перейти к тренировкам</Button>
         </>
       )}
     </main>

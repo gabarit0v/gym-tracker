@@ -266,8 +266,8 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
                 <p className="mt-2 text-sm text-muted">Прошлый раз: {ex.prev.map((p) => `${kg(p.weight)}×${p.reps}`).join(', ')}</p>
               )}
               <div className="mt-3 flex gap-2">
-                <Button className="flex-1" onClick={() => addSet(ex)}>+ Подход</Button>
-                <Button className="flex-1" onClick={() => addSet(ex, 'drop')}>+ Дроп</Button>
+                <Button className="flex-1 !px-2 whitespace-nowrap" onClick={() => addSet(ex)}>+ Подход</Button>
+                <Button className="flex-1 !px-2 whitespace-nowrap" onClick={() => addSet(ex, 'drop')}>+ Дроп</Button>
                 {ex.sets.length > 0 && (
                   <IconButton label="Удалить последний подход" className="h-12 w-12 text-muted" onClick={() => updateEx(ex.uid, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}>
                     <MinusIcon />

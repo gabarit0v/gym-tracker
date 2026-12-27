@@ -49,7 +49,7 @@ function PasswordForm({ fresh, onSubmit }: { fresh: boolean; onSubmit: (p: strin
     try {
       await onSubmit(one)
     } catch (e) {
-      setError(e instanceof WrongPassword ? 'Пароль не подошёл' : toCloudError(e).message)
+      setError(e instanceof WrongPassword ? 'Неверный пароль' : toCloudError(e).message)
       setBusy(false)
     }
   }
