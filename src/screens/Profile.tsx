@@ -1,8 +1,13 @@
 import type { ReactNode } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
-import { Card, Header, Page, Rolling, Skeleton, tons } from '../components/ui'
-import { ChartIcon, FlameIcon, NextIcon, SlidersIcon, SparkIcon } from '../components/icons'
+import { getStats } from '../cloud/social'
+import { useRemote } from '../cloud/remoteData'
+import { cloudEnabled } from '../cloud/config'
+import { ProfileHead } from '../components/social/ProfileHead'
+import { useMe } from '../components/social/states'
+import { Button, Card, Header, Page, Rolling, Skeleton, tons } from '../components/ui'
+import { ChartIcon, FlameIcon, NextIcon, SlidersIcon, SparkIcon, UserIcon } from '../components/icons'
 import { sessionVolume } from '../lib/stats'
 import { weekStreak } from '../lib/recap'
 import { plural } from '../lib/plural'
@@ -15,13 +20,30 @@ export function ProfileScreen() {
     <>
       <Header title="Профиль" />
       <Page>
+        <SocialHead />
         {sessions ? <Totals sessions={sessions} /> : <Skeleton heights={[176]} />}
         <Row icon={<ChartIcon />} title="Статистика" text="Графики, рекорды, замеры тела" path="/stats" />
         <Row icon={<SparkIcon />} title="ИИ-тренер" text="Спросить про тренировки и программу" path="/ai" />
-        <Row icon={<SlidersIcon />} title="Настройки" text="Оформление, таймер, бэкап, облако" path="/settings" />
+        <Row icon={<SlidersIcon />} title="Настройки" text="Оформление, таймер, бэкап, вход в облако" path="/settings" />
       </Page>
     </>
   )
+}
+
+/** The part other people see. Without the cloud there is only a short invitation, or nothing at all. */
+function SocialHead() {
+  const me = useMe()
+  const stats = useRemote(me.id && me.profile ? `stats:${me.id}` : null, () => getStats(me.id!))
+  if (!cloudEnabled) return null
+  if (me.profile && me.id)
+    return (
+      <ProfileHead profile={me.profile} stats={stats.data}>
+        <Button className="flex-1" onClick={() => go(`/u/${me.id}`)}>Мои посты</Button>
+        <Button className="flex-1" onClick={() => go('/profile/edit')}>Изменить</Button>
+      </ProfileHead>
+    )
+  if (me.signedIn && me.profile === undefined) return me.error ? null : <Skeleton heights={[230]} />
+  return <Row icon={<UserIcon />} title={me.signedIn ? 'Создать профиль' : 'Войти'} text="Лента друзей и публикация тренировок" path={me.signedIn ? '/profile/edit' : '/settings'} />
 }
 
 function Totals({ sessions }: { sessions: Parameters<typeof weekStreak>[0] }) {

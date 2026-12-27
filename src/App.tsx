@@ -22,7 +22,13 @@ import { ImportScreen } from './screens/Import'
 import { ProfileScreen } from './screens/Profile'
 import { RecapList, RecapScreen } from './screens/Recap'
 import { AiChat } from './screens/AiChat'
-import { syncQuietly } from './cloud/cloud'
+import { FeedScreen } from './screens/Feed'
+import { PostScreen } from './screens/Post'
+import { PersonScreen } from './screens/Person'
+import { FollowListScreen, PeopleScreen, RequestsScreen } from './screens/People'
+import { ProfileEdit } from './screens/ProfileEdit'
+import { refreshProfile, syncQuietly } from './cloud/cloud'
+import { watchOutbox } from './cloud/publish'
 
 function Screen({ path }: { path: string }) {
   const [, a, b, c] = path.split('/')
@@ -36,6 +42,13 @@ function Screen({ path }: { path: string }) {
   if (a === 'settings') return <SettingsScreen />
   if (a === 'import') return <ImportScreen />
   if (a === 'ai') return <AiChat />
+  if (a === 'feed') return <FeedScreen />
+  if (a === 'post' && b) return <PostScreen id={b} />
+  if (a === 'u' && b && (c === 'followers' || c === 'following')) return <FollowListScreen id={b} kind={c} />
+  if (a === 'u' && b) return <PersonScreen id={b} />
+  if (a === 'people') return <PeopleScreen />
+  if (a === 'requests') return <RequestsScreen />
+  if (a === 'profile' && b === 'edit') return <ProfileEdit />
   if (a === 'profile') return <ProfileScreen />
   if (a === 'recap') return b ? <RecapScreen id={b} /> : <RecapList />
   return <HomeScreen />
@@ -70,6 +83,8 @@ export default function App() {
     void seedIfEmpty().then(syncQuietly)
     // ask the browser not to evict our IndexedDB under storage pressure
     void navigator.storage?.persist?.()
+    void refreshProfile()
+    return watchOutbox()
   }, [])
   const root = '/' + (path.split('/')[1] ?? '')
   const onWorkout = root === '/workout'
