@@ -11,7 +11,7 @@ Vite + React 19 + TypeScript + Tailwind 4 + Dexie (IndexedDB) + Recharts + vite-
 - Все данные живут на устройстве (Dexie). Схема БД в `src/db/db.ts`; при смене схемы делай новую `version()` с миграцией, не трогай старые.
 - Приложение работает офлайн. Облако (Supabase, `src/cloud/`) необязательное: общая библиотека упражнений и серверный ИИ. Публичный ключ в `src/cloud/config.ts` публичный по замыслу. Никаких секретных ключей (service_role, ключ Gemini) в репозиторий не добавлять.
 - Тесты в `*.test.ts` рядом с кодом: прогрессия (`src/lib/progression`), статистика, импорт, ИИ, синхронизация. После правок логики запускай их.
-- Дизайн: тёмная тема, цвета в `src/index.css` (`@theme`), общие компоненты в `src/components/ui.tsx`. Телефон главный экран (iPhone Safari и Android Chrome): крупные цели нажатия, `safe-area`, без hover-зависимостей.
+- Дизайн: 6 тем и выбор акцента. Цвета только переменными в `src/index.css` (`@theme` и `[data-theme]`), список тем в `src/theme/themes.ts`; фон темы повторяется в `index.html` (первый кадр без мигания), совпадение и контраст AA проверяет `themes.test.ts`. Общие компоненты в `src/components/ui.tsx`, окна подтверждения в `dialog.tsx` (не `confirm`/`alert`). Анимации: только `transform` и `opacity`, классы в `src/index.css`. Телефон главный экран (iPhone Safari и Android Chrome): крупные цели нажатия, `safe-area`, без hover-зависимостей.
 - Звук и вибрация таймера в Safari ограничены платформой, это не баг.
 
 ## Ветки и пуш
