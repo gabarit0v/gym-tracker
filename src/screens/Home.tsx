@@ -6,6 +6,8 @@ import { useSettings } from '../db/settings'
 import { startWorkout } from '../db/workout'
 import { clearDemoData } from '../db/seed'
 import { exportJSON } from '../db/backup'
+import { isFresh, useBackupState } from '../cloud/backup'
+import { HomeBackup } from '../components/CloudBackup'
 import { nextInRotation } from '../lib/rotation'
 import { sessionSetCount, sessionVolume } from '../lib/stats'
 import { DAY, dayKey, fmtDate, fmtDuration, weekStart } from '../lib/dates'
@@ -27,7 +29,8 @@ export function HomeScreen() {
   const done = sessions.filter((s) => s.status === 'done')
   const next = nextInRotation(programs, sessions)
   const hasDemo = programs.some((p) => p.isDemo) || sessions.some((s) => s.isDemo)
-  const needBackup = done.length > 0 && (!settings.lastBackupAt || Date.now() - settings.lastBackupAt > 14 * DAY)
+  const cloudCopy = useBackupState()
+  const needBackup = cloudCopy !== undefined && !isFresh(cloudCopy) && done.length > 0 && (!settings.lastBackupAt || Date.now() - settings.lastBackupAt > 14 * DAY)
 
   const start = async (programId?: number, dayId?: string) => {
     await startWorkout(programId, dayId)
@@ -78,6 +81,7 @@ export function HomeScreen() {
         <FreshRecap sessions={done} />
         {done.length > 0 && <WeekCard sessions={done} />}
 
+        <HomeBackup workouts={done.filter((s) => !s.isDemo).length} />
         {needBackup && (
           <Card className="ring-1 ring-warn/50">
             <p className="mb-3 text-sm">

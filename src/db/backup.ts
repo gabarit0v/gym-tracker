@@ -21,9 +21,10 @@ export function download(filename: string, content: string, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
-export async function exportJSON() {
+/** Everything on this phone except photos in the queue and keys */
+export async function collectBackup() {
   const settings = await getSettings()
-  const data = {
+  return {
     app: 'gym-tracker',
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
@@ -34,6 +35,10 @@ export async function exportJSON() {
     // the API key never leaves the device
     settings: { ...settings, ai: { ...settings.ai, apiKey: '' } },
   }
+}
+
+export async function exportJSON() {
+  const data = await collectBackup()
   download(`gym-backup-${dayKey(Date.now())}.json`, JSON.stringify(data), 'application/json')
   await updateSettings({ lastBackupAt: Date.now() })
 }
@@ -44,6 +49,7 @@ export async function importJSON(text: string) {
   }
   const data = JSON.parse(text)
   if (data?.app !== 'gym-tracker' || !Array.isArray(data.sessions)) throw new Error('Это не бэкап этого приложения')
+  if (Number(data.version) > BACKUP_VERSION) throw new Error('Бэкап сделан более новой версией приложения. Закрой и открой приложение два раза, чтобы оно обновилось.')
   const current = await getSettings()
   await db.transaction('rw', [db.exercises, db.programs, db.sessions, db.body, db.kv], async () => {
     await Promise.all([db.exercises.clear(), db.programs.clear(), db.sessions.clear(), db.body.clear()])

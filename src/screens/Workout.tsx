@@ -17,6 +17,7 @@ import { roundToStep } from '../lib/progression'
 import { fromInputValue, toInputValue } from '../lib/datetime'
 import { autoPublish } from '../cloud/publish'
 import { sendTraining } from '../cloud/training'
+import { backupSoon } from '../cloud/backup'
 import { go } from '../router'
 
 const TYPE_LABEL: Record<SetType, string> = { normal: '', warmup: 'Р', drop: 'Д' }
@@ -135,6 +136,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
     // must never get in the way of a finished workout
     void autoPublish(session.id!).catch(() => undefined)
     void sendTraining().catch(() => undefined)
+    void backupSoon().catch(() => undefined)
     go(`/history/${session.id}`)
   }
 

@@ -33,6 +33,7 @@ import { LoginScreen, Welcome } from './screens/Login'
 import { AdminScreen } from './screens/Admin'
 import { refreshProfile, syncQuietly } from './cloud/cloud'
 import { useWaiting, watchRequests } from './cloud/admin'
+import { watchBackup } from './cloud/backup'
 import { watchTraining } from './cloud/training'
 import { decideWelcome, useWelcome } from './lib/welcome'
 import { watchOutbox } from './cloud/publish'
@@ -98,7 +99,7 @@ export default function App() {
     // ask the browser not to evict our IndexedDB under storage pressure
     void navigator.storage?.persist?.()
     void refreshProfile()
-    const stop = [watchOutbox(), watchTraining(), watchRequests()]
+    const stop = [watchOutbox(), watchTraining(), watchRequests(), watchBackup()]
     return () => stop.forEach((f) => f())
   }, [])
   const root = '/' + (path.split('/')[1] ?? '')

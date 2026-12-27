@@ -58,7 +58,7 @@ const PERSON = 'user_id,username,display_name,avatar_path'
  * Every request to the server goes through here: errors become CloudError,
  * and nothing hangs forever when the gym has one bar of signal.
  */
-async function call<T>(request: () => PromiseLike<{ data: unknown; error: unknown }>, timeout = 15000): Promise<T> {
+export async function call<T>(request: () => PromiseLike<{ data: unknown; error: unknown }>, timeout = 15000): Promise<T> {
   // without this an expired login would first try to renew itself for half a minute
   if (navigator.onLine === false) throw new CloudError('offline', 'Нет сети')
   let timer: ReturnType<typeof setTimeout> | undefined

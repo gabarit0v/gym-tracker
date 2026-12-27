@@ -5,6 +5,7 @@ import { exportCSV, exportJSON, importJSON } from '../db/backup'
 import { clearDemoData, hasDemoData } from '../db/seed'
 import { Button, Card, CountBadge, Field, Header, IconButton, NumField, Page, SectionTitle, Segmented, Toggle, inputCls } from '../components/ui'
 import { ShareTrainingToggle } from '../components/social/ShareTraining'
+import { CloudBackupBlock } from '../components/CloudBackup'
 import { AppearanceCard } from '../components/AppearanceCard'
 import { alertDialog, confirmDialog } from '../components/dialog'
 import { EyeIcon, EyeOffIcon, NextIcon } from '../components/icons'
@@ -74,10 +75,12 @@ export function SettingsScreen() {
           </Field>
         </Card>
 
+        {cloudEnabled && accessOf(cloud) === 'in' && <CloudBackupBlock />}
+
         <SectionTitle>Данные</SectionTitle>
         <Card className="space-y-2">
           <p className="text-sm text-muted">
-            Последний бэкап: {s.lastBackupAt ? fmtDate(s.lastBackupAt) : 'не было'}. Хранилище{' '}
+            Последний файл бэкапа: {s.lastBackupAt ? fmtDate(s.lastBackupAt) : 'не было'}. Хранилище{' '}
             {persisted === null ? '…' : persisted ? 'защищено от автоочистки' : 'может быть очищено браузером, делай бэкапы'}.
           </p>
           <Button variant="primary" className="w-full" onClick={exportJSON}>Скачать бэкап (JSON)</Button>
