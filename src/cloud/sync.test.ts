@@ -67,6 +67,12 @@ describe('syncExercises', () => {
     expect(remote.rows[0].name).toBe('Моё')
     expect(await db.exercises.toArray()).toMatchObject([{ sharedId: remote.rows[0].id, pendingShare: false }])
   })
+  it('a member receives exercises but publishes nothing', async () => {
+    await db.exercises.add(local('Моё', { pendingShare: true }))
+    const remote = fakeRemote([row('a', 'Жим')])
+    expect(await syncExercises(remote, 'member')).toEqual({ added: 1, linked: 0, pushed: 0 })
+    expect(remote.rows).toHaveLength(1)
+  })
   it('does not publish without a role', async () => {
     await db.exercises.add(local('Моё', { pendingShare: true }))
     const remote = fakeRemote()

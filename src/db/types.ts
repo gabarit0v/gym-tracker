@@ -1,3 +1,5 @@
+import type { Photo } from '../lib/photo'
+import type { PostSummary } from '../lib/postSummary'
 import { DEFAULT_APPEARANCE, type Appearance } from '../theme/themes'
 
 export type MuscleGroup =
@@ -90,6 +92,25 @@ export interface Session {
   notes: string
   timerOff?: boolean
   isDemo?: boolean
+  /** id and time of the post in the feed, if this workout was published */
+  postId?: string
+  postedAt?: number
+}
+
+/** A post that waits to be sent, with everything it needs inside */
+export interface OutboxPost {
+  id: string // the post will have the same id on the server
+  userId: string
+  sessionId: number
+  createdAt: number
+  startedAt: number
+  durationMin: number
+  title: string
+  notes: string
+  summary: PostSummary
+  photos: Photo[]
+  /** the server refused the post; it stays here until the person decides */
+  error?: string
 }
 
 export interface BodyEntry {
@@ -158,6 +179,8 @@ export interface Settings {
   appearance: Appearance
   /** opened monthly and yearly reports, ids like "2026-11" and "2026" */
   recapSeen: string[]
+  /** after a workout: offer to publish it, or publish at once without photos */
+  publish: 'ask' | 'auto'
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -169,4 +192,5 @@ export const DEFAULT_SETTINGS: Settings = {
   ai: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite' },
   appearance: DEFAULT_APPEARANCE,
   recapSeen: [],
+  publish: 'ask',
 }

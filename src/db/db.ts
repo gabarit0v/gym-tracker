@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type { BodyEntry, Exercise, Program, Session } from './types'
+import type { BodyEntry, Exercise, OutboxPost, Program, Session } from './types'
 
 export interface KV {
   key: string
@@ -12,6 +12,7 @@ export class GymDB extends Dexie {
   sessions!: Table<Session, number>
   body!: Table<BodyEntry, number>
   kv!: Table<KV, string>
+  outbox!: Table<OutboxPost, string>
 
   constructor(name = 'gym-tracker') {
     super(name)
@@ -25,6 +26,8 @@ export class GymDB extends Dexie {
     this.version(2).stores({
       exercises: '++id, name, muscle, sharedId',
     })
+    // posts waiting for a network; the other tables stay as they are
+    this.version(3).stores({ outbox: 'id, createdAt' })
   }
 }
 

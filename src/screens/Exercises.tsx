@@ -9,7 +9,7 @@ import { go } from '../router'
 import { cloudEnabled } from '../cloud/config'
 import { getCloud, syncQuietly, useCloud } from '../cloud/cloud'
 import { supabaseRemote } from '../cloud/remote'
-import { pushSharedFields } from '../cloud/sync'
+import { canShareExercises, pushSharedFields } from '../cloud/sync'
 
 const EMPTY: Exercise = { name: '', muscle: 'chest', equipment: 'machine', notes: '', restSec: 90, sets: 3, repMin: 8, repMax: 12, weightStep: 2.5 }
 
@@ -69,7 +69,7 @@ export function ExerciseForm({ ex, onClose, onSaved }: { ex: Exercise; onClose: 
     if (dup && dup.id !== v.id) return alertDialog('Упражнение с таким названием уже есть')
     const role = getCloud().role
     // new exercise by an owner/admin goes to the shared library (published right away when online)
-    const toSave = { ...v, name, ...(!v.id && cloudEnabled && role ? { pendingShare: true } : {}) }
+    const toSave = { ...v, name, ...(!v.id && cloudEnabled && canShareExercises(role) ? { pendingShare: true } : {}) }
     const id = await db.exercises.put(toSave)
     onSaved?.({ ...toSave, id })
     if (cloudEnabled && role) {

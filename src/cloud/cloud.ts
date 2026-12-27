@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { cloudEnabled } from './config'
 import { supabase } from './client'
 import { supabaseRemote } from './remote'
+import { forgetAll } from './remoteData'
+import type { Profile } from './social'
 import { syncExercises, type Role, type SyncResult } from './sync'
 
 const KEY = 'gym-cloud'
@@ -10,6 +12,9 @@ export interface CloudState {
   email: string | null
   role: Role | null
   lastSyncAt?: number
+  userId?: string
+  /** copy of my profile, so that the app knows me without a network */
+  profile?: Profile
 }
 
 const read = (): CloudState => {
@@ -51,12 +56,26 @@ export async function signIn(email: string, password: string) {
     await supabase().auth.signOut()
     throw new Error('Для этого аккаунта не выдана роль. Напиши владельцу.')
   }
-  write({ email: data.user?.email ?? email, role })
+  write({ email: data.user?.email ?? email, role, userId: data.user?.id })
 }
 
 export async function signOut() {
   await supabase().auth.signOut()
+  localStorage.removeItem(KEY)
+  forgetAll()
   write({ email: null, role: null })
+}
+
+export const rememberProfile = (profile: Profile | null) => write({ profile: profile ?? undefined })
+
+/** Id of the signed in person. Works offline; logins made before the feed existed are filled in here. */
+export async function currentUserId(): Promise<string | null> {
+  const st = read()
+  if (!st.email) return null
+  if (st.userId) return st.userId
+  const { data } = await supabase().auth.getSession()
+  if (data.session) write({ userId: data.session.user.id })
+  return data.session?.user.id ?? null
 }
 
 export async function accessToken(): Promise<string | null> {

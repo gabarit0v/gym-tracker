@@ -11,7 +11,7 @@ import { fmtDate } from '../lib/dates'
 import { go } from '../router'
 import { cloudEnabled } from '../cloud/config'
 import { runSync, signIn, signOut, useCloud } from '../cloud/cloud'
-import { markAllForPublishing } from '../cloud/sync'
+import { canShareExercises, markAllForPublishing } from '../cloud/sync'
 
 const MODELS: Record<'gemini' | 'openrouter', string[]> = {
   gemini: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview'],
@@ -49,6 +49,17 @@ export function SettingsScreen() {
           <Segmented value={s.prefill} onChange={(v) => updateSettings({ prefill: v })} options={[['suggested', 'Подсказку прогрессии'], ['last', 'Прошлый раз']]} />
         </Card>
 
+        {cloudEnabled && cloud.email && (
+          <>
+            <SectionTitle>Лента</SectionTitle>
+            <Card className="space-y-2">
+              <p className="text-sm text-muted">Когда тренировка закончена</p>
+              <Segmented value={s.publish} onChange={(v) => updateSettings({ publish: v })} options={[['ask', 'Спрашивать'], ['auto', 'Публиковать сразу']]} />
+              <p className="text-sm text-muted">{s.publish === 'auto' ? 'Пост уйдёт сам, без фото и без личной заметки.' : 'После тренировки можно добавить фото и опубликовать, или ничего не делать.'}</p>
+            </Card>
+          </>
+        )}
+
         <SectionTitle>Калькулятор блинов</SectionTitle>
         <Card className="space-y-3">
           <Field label="Вес грифа, кг">
@@ -83,7 +94,7 @@ export function SettingsScreen() {
             value={s.ai.provider}
             onChange={(provider) => updateSettings({ ai: { ...s.ai, provider, model: provider === 'cloud' ? s.ai.model : MODELS[provider][0] } })}
             options={[
-              ...(cloudEnabled && cloud.email ? ([['cloud', 'Облако']] as [typeof s.ai.provider, string][]) : []),
+              ...(cloudEnabled && cloud.email && canShareExercises(cloud.role) ? ([['cloud', 'Облако']] as [typeof s.ai.provider, string][]) : []),
               ['gemini', 'Google Gemini'],
               ['openrouter', 'OpenRouter'],
             ]}
@@ -140,7 +151,7 @@ function PlatesInput({ plates }: { plates: number[] }) {
   )
 }
 
-const ROLE_LABEL = { owner: 'владелец', admin: 'админ' } as const
+const ROLE_LABEL = { owner: 'владелец', admin: 'админ', member: 'участник' } as const
 
 function CloudBlock() {
   const cloud = useCloud()
@@ -175,11 +186,11 @@ function CloudBlock() {
               Вход выполнен: <b>{cloud.email}</b> ({cloud.role ? ROLE_LABEL[cloud.role] : '—'})
             </p>
             <p className="text-sm text-muted">
-              Общая библиотека упражнений. Новые упражнения, которые ты создаёшь, попадают всем. Тренировки и программы остаются на этом устройстве.
+              Общая библиотека упражнений{canShareExercises(cloud.role) ? '. Новые упражнения, которые ты создаёшь, попадают всем' : ' приходит сюда, твои упражнения остаются у тебя'}. История и программы хранятся на этом устройстве, в ленту уходит только то, что ты публикуешь.
               {cloud.lastSyncAt ? ` Последняя синхронизация: ${fmtDate(cloud.lastSyncAt)}.` : ''}
             </p>
             <Button variant="primary" className="w-full" disabled={busy} onClick={() => run(sync)}>Синхронизировать</Button>
-            <Button
+            {canShareExercises(cloud.role) && <Button
               className="w-full"
               disabled={busy}
               onClick={() =>
@@ -192,12 +203,12 @@ function CloudBlock() {
               }
             >
               Отправить мои упражнения в общую базу
-            </Button>
+            </Button>}
             <Button className="w-full" disabled={busy} onClick={() => run(async () => void (await signOut()))}>Выйти</Button>
           </>
         ) : (
           <>
-            <p className="text-sm text-muted">Вход нужен для общей библиотеки упражнений и ИИ без ключа. Аккаунт выдаёт владелец.</p>
+            <p className="text-sm text-muted">Вход нужен для ленты, подписок и общей библиотеки упражнений. Аккаунт выдаёт владелец.</p>
             <Field label="Почта"><input className={inputCls} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
             <Field label="Пароль"><input className={inputCls} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
             <Button

@@ -2,7 +2,10 @@ import { db } from '../db/db'
 import type { Equipment, Exercise, MuscleGroup } from '../db/types'
 import { EQUIPMENT_LABELS, MUSCLE_LABELS } from '../db/types'
 
-export type Role = 'owner' | 'admin'
+export type Role = 'owner' | 'admin' | 'member'
+
+/** A member only reads the shared library */
+export const canShareExercises = (role: Role | null) => role === 'owner' || role === 'admin'
 
 export interface RemoteExercise {
   id: string
@@ -103,7 +106,7 @@ export async function syncExercises(remote: Remote, role: Role | null): Promise<
     }
   }
 
-  if (role) {
+  if (canShareExercises(role)) {
     const pending = (await db.exercises.toArray()).filter((e) => e.pendingShare && !e.sharedId)
     for (const e of pending) {
       const row = await remote.insert(toRemote(e))
