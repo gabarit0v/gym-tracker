@@ -3,6 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { getStats } from '../cloud/social'
 import { useRemote } from '../cloud/remoteData'
+import { useCloud } from '../cloud/cloud'
+import { ShareTrainingCard } from '../components/social/ShareTraining'
 import { cloudEnabled } from '../cloud/config'
 import { ProfileHead } from '../components/social/ProfileHead'
 import { useMe } from '../components/social/states'
@@ -16,11 +18,13 @@ import { go } from '../router'
 
 export function ProfileScreen() {
   const sessions = useLiveQuery(() => db.sessions.where('status').equals('done').toArray(), [])
+  const cloud = useCloud()
   return (
     <>
       <Header title="Профиль" />
       <Page>
         <SocialHead />
+        {cloud.profile && <ShareTrainingCard profile={cloud.profile} />}
         {sessions ? <Totals sessions={sessions} /> : <Skeleton heights={[176]} />}
         <Row icon={<ChartIcon />} title="Статистика" text="Графики, рекорды, замеры тела" path="/stats" />
         <Row icon={<SparkIcon />} title="ИИ-тренер" text="Спросить про тренировки и программу" path="/ai" />
@@ -38,7 +42,7 @@ function SocialHead() {
   if (me.profile && me.id)
     return (
       <ProfileHead profile={me.profile} stats={stats.data}>
-        <Button className="flex-1" onClick={() => go(`/u/${me.id}`)}>Мои посты</Button>
+        <Button className="flex-1" onClick={() => go(`/u/${me.id}`)}>Мой профиль</Button>
         <Button className="flex-1" onClick={() => go('/profile/edit')}>Изменить</Button>
       </ProfileHead>
     )

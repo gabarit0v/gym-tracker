@@ -4,6 +4,7 @@ import { updateSettings, useSettings } from '../db/settings'
 import { exportCSV, exportJSON, importJSON } from '../db/backup'
 import { clearDemoData, hasDemoData } from '../db/seed'
 import { Button, Card, Field, Header, IconButton, NumField, Page, SectionTitle, Segmented, Toggle, inputCls } from '../components/ui'
+import { ShareTrainingToggle } from '../components/social/ShareTraining'
 import { AppearanceCard } from '../components/AppearanceCard'
 import { alertDialog, confirmDialog } from '../components/dialog'
 import { EyeIcon, EyeOffIcon } from '../components/icons'
@@ -56,6 +57,7 @@ export function SettingsScreen() {
               <p className="text-sm text-muted">Когда тренировка закончена</p>
               <Segmented value={s.publish} onChange={(v) => updateSettings({ publish: v })} options={[['ask', 'Спрашивать'], ['auto', 'Публиковать сразу']]} />
               <p className="text-sm text-muted">{s.publish === 'auto' ? 'Пост уйдёт сам, без фото и без личной заметки.' : 'После тренировки можно добавить фото и опубликовать, или ничего не делать.'}</p>
+              {cloud.profile && <ShareTrainingToggle profile={cloud.profile} />}
             </Card>
           </>
         )}

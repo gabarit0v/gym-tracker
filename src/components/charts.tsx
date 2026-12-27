@@ -93,3 +93,44 @@ export function StackedBars({ data, keys, labels, unit = 'week', height = 190 }:
     </>
   )
 }
+
+/** One measure per week, in the accent color */
+export function WeekBars({ data, axis, label, id, height = 180 }: { data: { week: number; value: number }[]; axis: (v: number) => string; label: (week: number) => string; id?: string; height?: number }) {
+  return (
+    <Reveal from="bottom" id={id} height={height}>
+      <ResponsiveContainer width="100%" height={height}>
+        <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -12 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="week" tickFormatter={fmtShort} tick={AXIS} stroke={GRID} minTickGap={16} />
+          <YAxis tick={AXIS} stroke={GRID} width={52} tickFormatter={axis} tickCount={4} />
+          <Tooltip {...TOOLTIP} cursor={{ fill: 'var(--color-fg)', opacity: 0.06 }} labelFormatter={(v) => `Неделя с ${fmtShort(Number(v))}`} formatter={(_, __, item) => [label(Number((item.payload as { week: number }).week)), '']} separator="" />
+          <Bar dataKey="value" fill="var(--color-accent)" radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
+        </BarChart>
+      </ResponsiveContainer>
+    </Reveal>
+  )
+}
+
+/** Two people on one time axis. Their workouts are on different days, so each line has its own points. */
+export function DuoLines({ a, b, names, unit, id, height = 220 }: { a: { date: number; value: number }[]; b: { date: number; value: number }[]; names: [string, string]; unit: string; id?: string; height?: number }) {
+  const rows = new Map<number, { date: number; a?: number; b?: number }>()
+  for (const p of a) rows.set(p.date, { ...rows.get(p.date), date: p.date, a: p.value })
+  for (const p of b) rows.set(p.date, { ...rows.get(p.date), date: p.date, b: p.value })
+  const data = [...rows.values()].sort((x, y) => x.date - y.date)
+  const dot = (n: number, color: string) => n <= 25 && { r: 4, fill: color, stroke: 'var(--color-card)', strokeWidth: 2 }
+  return (
+    <Reveal id={id} height={height}>
+      <ResponsiveContainer width="100%" height={height}>
+        <LineChart data={data} margin={{ top: 8, right: 10, bottom: 0, left: -6 }}>
+          <CartesianGrid stroke={GRID} vertical={false} />
+          <XAxis dataKey="date" type="number" scale="time" domain={['dataMin', 'dataMax']} tickFormatter={fmtShort} tick={AXIS} stroke={GRID} minTickGap={24} />
+          <YAxis tick={AXIS} stroke={GRID} domain={['auto', 'auto']} width={48} />
+          <Tooltip {...TOOLTIP} cursor={{ stroke: GRID }} labelFormatter={(v) => fmtShort(Number(v))} formatter={(v, k) => [`${v}${unit}`, k === 'a' ? names[0] : names[1]]} />
+          {(['a', 'b'] as const).map((k, i) => (
+            <Line key={k} type="monotone" dataKey={k} stroke={SERIES[i]} strokeWidth={2.5} strokeLinecap="round" dot={dot((i ? b : a).length, SERIES[i])} activeDot={{ r: 6, stroke: 'var(--color-card)', strokeWidth: 2 }} connectNulls isAnimationActive={false} />
+          ))}
+        </LineChart>
+      </ResponsiveContainer>
+    </Reveal>
+  )
+}

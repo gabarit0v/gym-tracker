@@ -16,7 +16,7 @@ export function FollowButton({ me, id, isPrivate, status, onChange }: { me: stri
     try {
       await (status === 'none' ? follow(me, id) : unfollow(me, id))
       // the feed and the lists of both people have changed
-      for (const k of ['posts:', 'people:']) forget(k)
+      for (const k of ['posts:', 'people:', 'training:']) forget(k)
       await onChange()
     } catch (e) {
       await alertDialog('Не получилось', toCloudError(e).message)

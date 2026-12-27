@@ -25,13 +25,16 @@ import { AiChat } from './screens/AiChat'
 import { FeedScreen } from './screens/Feed'
 import { PostScreen } from './screens/Post'
 import { PersonScreen } from './screens/Person'
+import { CompareScreen } from './screens/Compare'
+import { PersonHistoryScreen } from './screens/PersonHistory'
 import { FollowListScreen, PeopleScreen, RequestsScreen } from './screens/People'
 import { ProfileEdit } from './screens/ProfileEdit'
 import { refreshProfile, syncQuietly } from './cloud/cloud'
+import { watchTraining } from './cloud/training'
 import { watchOutbox } from './cloud/publish'
 
 function Screen({ path }: { path: string }) {
-  const [, a, b, c] = path.split('/')
+  const [, a, b, c, d] = path.split('/')
   if (a === 'workout') return <WorkoutScreen />
   if (a === 'programs' && b) return <ProgramEdit id={+b} />
   if (a === 'programs') return <ProgramsScreen />
@@ -45,6 +48,8 @@ function Screen({ path }: { path: string }) {
   if (a === 'feed') return <FeedScreen />
   if (a === 'post' && b) return <PostScreen id={b} />
   if (a === 'u' && b && (c === 'followers' || c === 'following')) return <FollowListScreen id={b} kind={c} />
+  if (a === 'u' && b && c === 'compare') return <CompareScreen id={b} exercise={d && decodeURIComponent(d)} />
+  if (a === 'u' && b && c === 'history') return <PersonHistoryScreen id={b} />
   if (a === 'u' && b) return <PersonScreen id={b} />
   if (a === 'people') return <PeopleScreen />
   if (a === 'requests') return <RequestsScreen />
@@ -84,7 +89,8 @@ export default function App() {
     // ask the browser not to evict our IndexedDB under storage pressure
     void navigator.storage?.persist?.()
     void refreshProfile()
-    return watchOutbox()
+    const stop = [watchOutbox(), watchTraining()]
+    return () => stop.forEach((f) => f())
   }, [])
   const root = '/' + (path.split('/')[1] ?? '')
   const onWorkout = root === '/workout'

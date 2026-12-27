@@ -7,7 +7,7 @@ import { Card, Rolling, tons } from '../ui'
 import { LockIcon } from '../icons'
 import { Avatar, personName } from './Avatar'
 
-export function ProfileHead({ profile, stats, children }: { profile: Profile; stats?: ProfileStats; children: ReactNode }) {
+export function ProfileHead({ profile, stats, total, children }: { profile: Profile; stats?: ProfileStats; /** workouts of all time, if the person shows the history */ total?: number; children: ReactNode }) {
   return (
     <Card className="hero p-5">
       <div className="flex items-center gap-4">
@@ -19,11 +19,11 @@ export function ProfileHead({ profile, stats, children }: { profile: Profile; st
       </div>
       {profile.bio && <p className="mt-3 break-words whitespace-pre-wrap">{profile.bio}</p>}
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-        <Count n={stats?.workouts} label={plural(stats?.workouts ?? 0, 'пост', 'поста', 'постов')} />
+        {total === undefined ? <Count n={stats?.workouts} label={plural(stats?.workouts ?? 0, 'пост', 'поста', 'постов')} /> : <Count n={total} label={plural(total, 'тренировка', 'тренировки', 'тренировок')} />}
         <Count n={stats?.followers} label={plural(stats?.followers ?? 0, 'подписчик', 'подписчика', 'подписчиков')} onClick={() => go(`/u/${profile.user_id}/followers`)} />
         <Count n={stats?.following} label={plural(stats?.following ?? 0, 'подписка', 'подписки', 'подписок')} onClick={() => go(`/u/${profile.user_id}/following`)} />
       </div>
-      {!!stats?.volume && <p className="mt-2 text-center text-sm text-muted">{tons(stats.volume)} в постах за {POST_RETENTION_DAYS} дней</p>}
+      {total === undefined && !!Number(stats?.volume) && <p className="mt-2 text-center text-sm text-muted">{tons(Number(stats?.volume))} в постах за {POST_RETENTION_DAYS} дней</p>}
       <div className="mt-4 flex gap-2">{children}</div>
     </Card>
   )
