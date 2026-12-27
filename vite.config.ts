@@ -14,10 +14,10 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['apple-touch-icon.png'],
       manifest: {
-        name: 'Зал — трекер тренировок',
-        short_name: 'Зал',
+        name: 'Hevy Pro',
+        short_name: 'Hevy Pro',
         description: 'Личный трекер тренировок без лимитов',
         lang: 'ru',
         theme_color: '#0b0d10',
