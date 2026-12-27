@@ -48,8 +48,8 @@ export function WorkoutScreen() {
       loaded.current = true
     })
   }, [])
-  // Every change is kept: the workout survives closing the app. Writing waits for a short pause, because each
-  // write also wakes up the rest of the app, and while a weight is being typed that would happen on every digit.
+  // Every change is kept: the workout survives closing the app. Only while a number or a note is being typed does
+  // writing wait for a short pause: each write also wakes up the rest of the app, on every digit that is too much.
   const unsaved = useRef<Session | null>(null)
   const flush = useCallback(async () => {
     const s = unsaved.current
@@ -61,6 +61,7 @@ export function WorkoutScreen() {
     if (!loaded.current || !session) return
     if (first.current) return void (first.current = false) // just read from there
     unsaved.current = session
+    if (!document.activeElement?.matches('input, textarea')) return void flush()
     const t = setTimeout(flush, 300)
     return () => clearTimeout(t)
   }, [session, flush])

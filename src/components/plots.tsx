@@ -53,10 +53,10 @@ export const LinePlot = memo(function LinePlot({ data, dataKey, unit, color, wid
 export const StackedPlot = memo(function StackedPlot({ data, keys, labels, unit, width, height }: { data: Record<string, number>[]; keys: string[]; labels: Record<string, string>; unit: 'week' | 'month' } & Size) {
   const month = unit === 'month'
   return (
-    <BarChart width={width} height={height} data={data} margin={{ top: 8, right: 8, bottom: 0, left: -8 }}>
+    <BarChart width={width} height={height} data={data} margin={{ top: 8, right: month ? 24 : 8, bottom: 0, left: -8 }}>
       <CartesianGrid stroke={GRID} vertical={false} verticalCoordinatesGenerator={none} />
       <XAxis dataKey="week" tickFormatter={(v) => (month ? fmtMonthYear : fmtShort)(Number(v))} tick={AXIS} stroke={GRID} interval={skip(data.length, width - (month ? 40 : 0))} />
-      <YAxis tick={AXIS} stroke={GRID} width={Y_AXIS} interval={0} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}т` : v)} />
+      <YAxis tick={AXIS} stroke={GRID} width={Y_AXIS} interval={0} tickFormatter={(v) => (v >= 1000 ? `${+(v / 1000).toFixed(1)}т` : v)} />
       <Tooltip {...TOOLTIP} cursor={BAR_CURSOR} labelFormatter={(v) => (month ? fmtMonthLong(Number(v)) : `Неделя с ${fmtShort(Number(v))}`)} formatter={(v, n) => [`${Math.round(Number(v))} кг`, labels[String(n)] ?? n]} />
       {keys.map((k, i) => (
         <Bar key={k} dataKey={k} stackId="a" fill={seriesColor(keys, k)} stroke="var(--color-card)" strokeWidth={1.5} radius={i === keys.length - 1 ? [4, 4, 0, 0] : 0} isAnimationActive={false} />
