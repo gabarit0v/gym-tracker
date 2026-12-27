@@ -41,7 +41,7 @@ export default defineConfig({
   build: { chunkSizeWarningLimit: 1200 },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'supabase/*.test.ts'],
     css: true, // themes.test.ts reads index.css
   },
 })

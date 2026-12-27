@@ -3,7 +3,7 @@
 
 create table if not exists public.app_users (
   user_id uuid primary key references auth.users (id) on delete cascade,
-  role text not null check (role in ('owner', 'admin'))
+  role text not null check (role in ('owner', 'admin', 'member'))
 );
 alter table public.app_users enable row level security;
 drop policy if exists "read own role" on public.app_users;
@@ -51,6 +51,7 @@ create policy "owner delete" on public.shared_exercises
 
 grant select, insert, update, delete on public.shared_exercises to authenticated;
 
+-- Roles: owner changes the library, admin adds to it, member reads it and uses the feed (see social.sql).
 -- Roles by email (users must already exist in Authentication -> Users).
 insert into public.app_users (user_id, role)
   select id, 'owner' from auth.users where email = 'OWNER_EMAIL'
@@ -58,3 +59,9 @@ insert into public.app_users (user_id, role)
 insert into public.app_users (user_id, role)
   select id, 'admin' from auth.users where email = 'ADMIN_EMAIL'
   on conflict (user_id) do update set role = excluded.role;
+
+-- A new member (friend). First create the person in Authentication -> Users -> Add user (Auto Confirm),
+-- then run these three lines without the dashes at the start, with the real email:
+-- insert into public.app_users (user_id, role)
+--   select id, 'member' from auth.users where email = 'MEMBER_EMAIL'
+--   on conflict (user_id) do update set role = excluded.role;

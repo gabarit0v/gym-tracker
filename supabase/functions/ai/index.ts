@@ -20,7 +20,8 @@ Deno.serve(async (req) => {
   const { data: userData, error: userErr } = await supabase.auth.getUser()
   if (userErr || !userData.user) return json({ error: 'Нужно войти в аккаунт' }, 401)
   const { data: role } = await supabase.rpc('my_role')
-  if (!role) return json({ error: 'Нет доступа' }, 403)
+  // the key belongs to the owner: members bring their own
+  if (role !== 'owner' && role !== 'admin') return json({ error: 'ИИ на сервере доступен только владельцу и админу' }, 403)
 
   const key = Deno.env.get('GEMINI_API_KEY')
   if (!key) return json({ error: 'На сервере не задан GEMINI_API_KEY' }, 500)
