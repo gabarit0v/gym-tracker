@@ -5,6 +5,8 @@ import type { Exercise, Session, SessionExercise, SetEntry, SetType } from '../d
 import { Button, Card, Field, Header, IconButton, NumField, Page, Rolling, Skeleton, areaCls, inputCls, kg, tons } from '../components/ui'
 import { confirmDialog } from '../components/dialog'
 import { CloseIcon, TrophyIcon } from '../components/icons'
+import { PublishCard } from '../components/social/Publish'
+import { isPublished } from '../cloud/publish'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { fmtDate, fmtDuration } from '../lib/dates'
 import { fromInputValue, toInputValue } from '../lib/datetime'
@@ -51,6 +53,7 @@ export function SessionView({ id }: { id: number }) {
           </div>
           {s.notes && <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-card2 px-3 py-2 text-sm">{s.notes}</p>}
         </Card>
+        <PublishCard session={s} />
         {prs.length > 0 && (
           <Card className="hero">
             <p className="mb-2 flex items-center gap-2 text-lg font-bold tracking-tight"><TrophyIcon className="text-accent" />Рекорды: {prs.length}</p>
@@ -79,7 +82,7 @@ export function SessionView({ id }: { id: number }) {
           variant="danger"
           className="w-full"
           onClick={async () => {
-            if (!(await confirmDialog('Удалить тренировку?', { text: 'Она исчезнет из истории и статистики.', ok: 'Удалить', danger: true }))) return
+            if (!(await confirmDialog('Удалить тренировку?', { text: isPublished(s) ? 'Она исчезнет из истории и статистики. Пост в ленте останется, его удаляют отдельно.' : 'Она исчезнет из истории и статистики.', ok: 'Удалить', danger: true }))) return
             await db.sessions.delete(id)
             back()
           }}

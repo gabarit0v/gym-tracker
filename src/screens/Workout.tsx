@@ -15,6 +15,7 @@ import { PlateCalc } from '../components/PlateCalc'
 import { startTimer, stopTimer, unlockAudio } from '../lib/timer'
 import { roundToStep } from '../lib/progression'
 import { fromInputValue, toInputValue } from '../lib/datetime'
+import { autoPublish } from '../cloud/publish'
 import { go } from '../router'
 
 const TYPE_LABEL: Record<SetType, string> = { normal: '', warmup: 'Р', drop: 'Д' }
@@ -130,6 +131,8 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
     if (!doneSets && !(await confirmDialog('Завершить без подходов?', { text: 'Ни одного отмеченного подхода.', ok: 'Завершить' }))) return
     stopTimer()
     await finishWorkout(session)
+    // must never get in the way of a finished workout
+    void autoPublish(session.id!).catch(() => undefined)
     go(`/history/${session.id}`)
   }
 
