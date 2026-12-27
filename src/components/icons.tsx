@@ -1,0 +1,35 @@
+import type { ReactNode, SVGProps } from 'react'
+
+// Line icons drawn in currentColor, so they follow the theme
+const icon = (children: ReactNode) =>
+  function Icon({ size = 24, ...p }: SVGProps<SVGSVGElement> & { size?: number }) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" {...p}>
+        {children}
+      </svg>
+    )
+  }
+
+export const HomeIcon = icon(<path d="M4 10.8 12 4l8 6.8V19a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z" />)
+export const DumbbellIcon = icon(<path d="M9 12h6M6.5 6.5v11M9 5v14M15 5v14M17.5 6.5v11M4 9.5v5M20 9.5v5" />)
+export const ChartIcon = icon(<path d="M4 20h16M7 16v-4M12 16V5M17 16V9" />)
+export const SparkIcon = icon(<path d="M11 4.5 12.8 10l5.7 2-5.7 2L11 19.5 9.2 14l-5.7-2 5.7-2zM18.5 3.5v4M16.5 5.5h4" />)
+export const SlidersIcon = icon(<><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></>)
+export const BackIcon = icon(<path d="M14.5 5.5 8 12l6.5 6.5" />)
+export const NextIcon = icon(<path d="M9.5 5.5 16 12l-6.5 6.5" />)
+export const UpIcon = icon(<path d="m6 14.5 6-6 6 6" />)
+export const DownIcon = icon(<path d="m6 9.5 6 6 6-6" />)
+export const CheckIcon = icon(<path d="m5 12.5 4.5 4.5L19 7.5" />)
+export const PlusIcon = icon(<path d="M12 5v14M5 12h14" />)
+export const MinusIcon = icon(<path d="M5 12h14" />)
+export const CloseIcon = icon(<path d="m6.5 6.5 11 11M17.5 6.5l-11 11" />)
+export const MoreIcon = icon(<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3} />)
+export const PlayIcon = icon(<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />)
+export const TrophyIcon = icon(<path d="M8 4h8v5.5a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.7M16 6h3.5c0 3-1.5 4.5-3.7 4.7M12 13.5V17M8.5 20h7M12 17c-1.5 0-2.5 1-2.5 3M12 17c1.5 0 2.5 1 2.5 3" />)
+export const NoteIcon = icon(<path d="M5 5.5A1.5 1.5 0 0 1 6.5 4h11A1.5 1.5 0 0 1 19 5.5V15l-5 5H6.5A1.5 1.5 0 0 1 5 18.5zM19 15h-3.5a1.5 1.5 0 0 0-1.5 1.5V20M8.5 8.5h7M8.5 12h4" />)
+export const EyeIcon = icon(<><path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6z" /><circle cx="12" cy="12" r="2.5" /></>)
+export const EyeOffIcon = icon(<path d="M4 4l16 16M10 6.2A9 9 0 0 1 12 6c5.7 0 9 6 9 6a16 16 0 0 1-2.7 3.3M6.2 7.7A15.5 15.5 0 0 0 3 12s3.3 6 9 6a8.6 8.6 0 0 0 4-1M10.3 10.3a2.5 2.5 0 0 0 3.4 3.4" />)
+export const SendIcon = icon(<path d="M12 19V5.5M6 11l6-6 6 6" strokeWidth={2.3} />)
+export const PlateIcon = icon(<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="2.5" /></>)
+export const CalendarIcon = icon(<path d="M5 6.5h14v12A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5zM5 10.5h14M8.5 4v4M15.5 4v4" />)
+export const BoltIcon = icon(<path d="M13 3.5 5.5 13.5H11l-1 7 8-10.5h-5.5z" />)

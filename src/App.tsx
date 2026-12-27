@@ -4,6 +4,9 @@ import { db } from './db/db'
 import { seedIfEmpty } from './db/seed'
 import { useRoute, go } from './router'
 import { RestTimer } from './components/RestTimer'
+import { DialogHost } from './components/dialog'
+import { ChartIcon, DumbbellIcon, HomeIcon, NextIcon, SlidersIcon, SparkIcon } from './components/icons'
+import { haptic } from './lib/motion'
 import { HomeScreen } from './screens/Home'
 import { WorkoutScreen } from './screens/Workout'
 import { ProgramsScreen } from './screens/Programs'
@@ -18,11 +21,11 @@ import { AiChat } from './screens/AiChat'
 import { syncQuietly } from './cloud/cloud'
 
 const TABS = [
-  { path: '/', label: 'Главная', icon: '🏠' },
-  { path: '/programs', label: 'Программы', icon: '📋' },
-  { path: '/stats', label: 'Статистика', icon: '📈' },
-  { path: '/ai', label: 'ИИ', icon: '🤖' },
-  { path: '/settings', label: 'Настройки', icon: '⚙️' },
+  { path: '/', label: 'Главная', Icon: HomeIcon },
+  { path: '/programs', label: 'Программы', Icon: DumbbellIcon },
+  { path: '/stats', label: 'Статистика', Icon: ChartIcon },
+  { path: '/ai', label: 'ИИ', Icon: SparkIcon },
+  { path: '/settings', label: 'Настройки', Icon: SlidersIcon },
 ]
 
 function Screen({ path }: { path: string }) {
@@ -40,6 +43,49 @@ function Screen({ path }: { path: string }) {
   return <HomeScreen />
 }
 
+function TabBar({ root, onWorkout }: { root: string; onWorkout: boolean }) {
+  const on = (path: string) =>
+    path === '/'
+      ? root === '/' || onWorkout || root === '/history'
+      : root.startsWith(path) || (path === '/programs' && root === '/exercises') || (path === '/settings' && root === '/import')
+  const at = TABS.findIndex((t) => on(t.path))
+  return (
+    <nav className="fixed inset-x-3 z-30 mx-auto max-w-md" style={{ bottom: 'var(--nav-gap)' }}>
+      <div className="glass relative grid h-16 grid-cols-5 rounded-full border border-line/70 px-1.5 shadow-float">
+        <div className="absolute inset-x-1.5 inset-y-1.5">
+          <div className={`t-spring h-full w-1/5 rounded-full bg-accent/14 ${at < 0 ? 'opacity-0' : ''}`} style={{ transform: `translateX(${Math.max(0, at) * 100}%)` }} />
+        </div>
+        {TABS.map((t, i) => (
+          <button
+            key={t.path}
+            aria-current={i === at ? 'page' : undefined}
+            onClick={() => {
+              if (i !== at) haptic()
+              go(t.path)
+            }}
+            className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 text-[10.5px] font-semibold ${i === at ? 'text-accent' : 'text-muted'}`}
+          >
+            <t.Icon size={23} />
+            {t.label}
+          </button>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
+function ActivePill() {
+  return (
+    <button
+      onClick={() => go('/workout')}
+      className="float-in pointer-events-auto flex h-14 w-full items-center justify-between rounded-full bg-accent pr-4 pl-6 font-semibold text-on-accent shadow-float"
+    >
+      Тренировка идёт
+      <span className="flex items-center gap-1 text-sm">Вернуться <NextIcon size={20} /></span>
+    </button>
+  )
+}
+
 export default function App() {
   const path = useRoute()
   const active = useLiveQuery(() => db.sessions.where('status').equals('active').count(), [], 0)
@@ -52,27 +98,16 @@ export default function App() {
   const onWorkout = root === '/workout'
 
   return (
-    <div className="min-h-full">
+    <div className="min-h-full overflow-x-clip">
       <Screen key={path} path={path} />
-      {active > 0 && !onWorkout && (
-        <button onClick={() => go('/workout')} className="bottom-safe fixed inset-x-0 z-30 mx-auto block w-[calc(100%-1.5rem)] max-w-xl rounded-2xl bg-accent py-3 font-semibold text-black shadow-xl">
-          Тренировка идёт → вернуться
-        </button>
-      )}
-      <RestTimer />
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex max-w-xl">
-          {TABS.map((t) => {
-            const on = t.path === '/' ? root === '/' || onWorkout || root === '/history' : root.startsWith(t.path) || (t.path === '/programs' && root === '/exercises') || (t.path === '/settings' && root === '/import')
-            return (
-              <button key={t.path} onClick={() => go(t.path)} className={`flex h-16 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] ${on ? 'text-accent' : 'text-muted'}`}>
-                <span className="text-xl leading-none">{t.icon}</span>
-                {t.label}
-              </button>
-            )
-          })}
-        </div>
-      </nav>
+      {/* everything that floats above the tab bar; the chat keeps its input field there, so step over it */}
+      <div className={`bottom-safe pointer-events-none fixed inset-x-3 z-40 mx-auto flex max-w-xl flex-col gap-2 ${root === '/ai' ? 'pb-20' : ''}`}>
+        {active > 0 && !onWorkout && <ActivePill />}
+        <RestTimer />
+      </div>
+      <TabBar root={root} onWorkout={onWorkout} />
+      <DialogHost />
+      <div className="status-strip" />
     </div>
   )
 }

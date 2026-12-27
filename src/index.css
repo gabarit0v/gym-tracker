@@ -22,6 +22,8 @@
   --color-danger-fill: #cf2a2a;
   --color-on-danger: #ffffff;
   --color-drop: #e88bf5;
+  /* sliding part of a segmented control */
+  --color-thumb: color-mix(in srgb, var(--color-fg) 20%, var(--color-card));
 
   /* charts: categorical palette, fixed order, checked for color blindness */
   --color-series-1: #338ced;
@@ -33,6 +35,16 @@
   --color-series-7: #9887ef;
   --color-series-8: #eb6263;
   --color-series-other: #7b8494;
+
+  /* real plate colors, the same in all themes */
+  --color-plate-25: #cf2a2a;
+  --color-plate-20: #1f5fc4;
+  --color-plate-15: #eab308;
+  --color-plate-10: #15803d;
+  --color-plate-5: #f4f4f5;
+  --color-plate-2: #52525b;
+  --color-plate-1: #a1a1aa;
+  --color-plate-bar: #8e929b;
 
   --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
   --shadow-float: 0 2px 6px rgb(0 0 0 / 0.3), 0 16px 40px -12px rgb(0 0 0 / 0.7);
@@ -72,6 +84,7 @@
   --color-danger: #b01c1c;
   --color-danger-fill: #c42020;
   --color-drop: #97189f;
+  --color-thumb: var(--color-card);
   --color-series-1: #257de0;
   --color-series-2: #f47230;
   --color-series-3: #00b894;
@@ -146,10 +159,125 @@ body {
   overscroll-behavior-y: none;
 }
 /* iOS zooms into inputs with font-size < 16px */
-input, select, textarea { font-size: 16px; }
+@layer base { input, select, textarea { font-size: 16px; } }
 input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 ::placeholder { color: var(--color-muted); opacity: 1; }
 
 .pt-safe { padding-top: env(safe-area-inset-top); }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
-.bottom-safe { bottom: calc(env(safe-area-inset-bottom) + 4.25rem); }
+
+/* ---------- Layout helpers ---------- */
+:root {
+  --nav-h: 4rem;
+  --nav-gap: max(0.75rem, calc(env(safe-area-inset-bottom) - 0.5rem));
+}
+/* things that sit right above the floating tab bar */
+.bottom-safe { bottom: calc(var(--nav-gap) + var(--nav-h) + 0.625rem); }
+.page-bottom { padding-bottom: calc(var(--nav-gap) + var(--nav-h) + 7rem); }
+
+/* iPhone draws white clock icons over a home-screen app: keep them readable on light themes */
+.status-strip { display: none; }
+[data-ios-app][data-scheme='light'] .status-strip {
+  display: block;
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top);
+  background: var(--color-fg);
+  z-index: 60;
+}
+
+.glass { background: var(--color-card); }
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .glass {
+    background: color-mix(in srgb, var(--color-card) 78%, transparent);
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+}
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---------- Motion ----------
+   Only transform and opacity are animated: the phone's GPU does that without repainting the page.
+   Springs are plain CSS curves (calculated from spring physics), so no animation library is needed. */
+:root {
+  --spring: cubic-bezier(0.25, 1.1, 0.4, 1);
+  --spring-pop: cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, 0.087, 0.267, 0.463, 0.635, 0.77, 0.868, 0.933, 0.973, 0.996, 1.007, 1.011, 1.011, 1.009, 1.007, 1.005, 1.003, 1.002, 1.001, 1.001, 1);
+    --spring-pop: linear(0, 0.088, 0.289, 0.526, 0.745, 0.92, 1.038, 1.103, 1.126, 1.119, 1.096, 1.066, 1.038, 1.014, 0.998, 0.988, 0.984, 0.985, 0.987, 0.991, 0.995, 0.998, 1, 1.001, 1);
+  }
+}
+
+/* press: sinks fast, springs back. Wide surfaces (cards, list rows) sink less. */
+button, .tap, .tap-soft {
+  transition: transform 420ms var(--spring-pop), opacity 200ms;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+button:not(:disabled):active, .tap:active { transform: scale(0.94); transition-duration: 90ms; }
+.tap-soft:not(:disabled):active { transform: scale(0.98); transition-duration: 90ms; }
+
+/* screen change: content slides in from the side we are moving to, tabs just rise a little.
+   Delay + duration never exceed 250 ms. */
+:root { --enter: translate3d(0, 10px, 0); }
+[data-nav='push'] { --enter: translate3d(32px, 0, 0); }
+[data-nav='pop'] { --enter: translate3d(-32px, 0, 0); }
+@keyframes enter { from { opacity: 0; transform: var(--enter); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translate3d(0, 10px, 0); } }
+.enter { animation: enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+/* only the first screenful is animated, long lists stay cheap on slow phones */
+.stagger > :nth-child(-n + 8) { animation: enter 180ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.stagger > :nth-child(2) { animation-delay: 12ms; }
+.stagger > :nth-child(3) { animation-delay: 24ms; }
+.stagger > :nth-child(4) { animation-delay: 36ms; }
+.stagger > :nth-child(5) { animation-delay: 48ms; }
+.stagger > :nth-child(6) { animation-delay: 58ms; }
+.stagger > :nth-child(7) { animation-delay: 66ms; }
+.stagger > :nth-child(8) { animation-delay: 70ms; }
+.rise { animation: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
+/* placeholder while the database is read: shows up only if that takes noticeable time */
+@keyframes pulse-soft { 50% { opacity: 0.5; } }
+.skeleton { animation: fade 200ms 120ms backwards, pulse-soft 1.4s 320ms ease-in-out infinite; }
+
+/* bottom sheet */
+@keyframes sheet-in { from { transform: translate3d(0, 100%, 0); } }
+.sheet-in { animation: sheet-in 460ms var(--spring) backwards; }
+.fade-in { animation: fade 220ms ease-out backwards; }
+
+/* anything that pops up above the tab bar */
+@keyframes float-in { from { opacity: 0; transform: translate3d(0, 24px, 0) scale(0.96); } }
+.float-in { animation: float-in 420ms var(--spring) backwards; }
+
+@keyframes plate-in { from { opacity: 0; transform: translate3d(28px, 0, 0); } }
+.plate-in { animation: plate-in 380ms var(--spring) backwards; }
+
+/* charts are uncovered by a curtain in the color of the card */
+@keyframes wipe-x { to { transform: scaleX(0); } }
+@keyframes wipe-y { to { transform: scaleY(0); } }
+.wipe-x { transform-origin: right; animation: wipe-x 700ms 80ms cubic-bezier(0.4, 0, 0.1, 1) forwards; }
+.wipe-y { transform-origin: top; animation: wipe-y 700ms 80ms cubic-bezier(0.4, 0, 0.1, 1) forwards; }
+
+/* translate and scale are what Tailwind utilities set, they are part of transform for the GPU */
+.t-spring { transition: transform 460ms var(--spring), translate 460ms var(--spring), scale 460ms var(--spring), opacity 220ms ease-out; }
+.t-pop { transition: transform 460ms var(--spring-pop), scale 460ms var(--spring-pop), opacity 160ms ease-out; }
+.t-linear { transition: transform 300ms linear; }
+/* set check mark: a window slides open over it, so the tick looks drawn by hand */
+.t-draw { transition: translate 280ms 90ms cubic-bezier(0.3, 0.6, 0.3, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  button:not(:disabled):active, .tap:active, .tap-soft:active { transform: none; opacity: 0.7; }
+}
