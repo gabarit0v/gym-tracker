@@ -74,6 +74,8 @@ export interface SessionExercise {
   dropset?: boolean
   /** Text hint from progression logic, shown during the workout */
   hint?: string
+  /** Advice about this exercise written by the AI, shown instead of the hint */
+  tip?: string
   /** Working sets from the previous session, for the "last time" column */
   prev?: { weight: number; reps: number }[]
   sets: SetEntry[]
@@ -183,6 +185,8 @@ export interface Settings {
   publish: 'ask' | 'auto'
   /** show the whole history in the profile; undefined = not asked yet */
   shareTraining?: boolean
+  /** let the AI write advice during a workout; undefined = yes, once an AI is set up */
+  aiTips?: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {

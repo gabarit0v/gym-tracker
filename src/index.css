@@ -37,6 +37,13 @@
   --color-series-8: #eb6263;
   --color-series-other: #7b8494;
 
+  /* supersets A, B, C...: also used as text, so checked for contrast like text */
+  --color-set-1: #6ab0ff;
+  --color-set-2: #f0b429;
+  --color-set-3: #b19cff;
+  --color-set-4: #2fd0a8;
+  --color-set-5: #ff8cc3;
+
   /* calendar: rest day, one workout, several */
   --color-heat-0: var(--color-card2);
   --color-heat-1: color-mix(in srgb, var(--color-accent) 80%, var(--color-card));
@@ -131,6 +138,11 @@
   --color-series-7: #6a4ce2;
   --color-series-8: #ec4647;
   --color-series-other: #8b93a0;
+  --color-set-1: #1a57b3;
+  --color-set-2: #7d5000;
+  --color-set-3: #6a3fc4;
+  --color-set-4: #00694f;
+  --color-set-5: #a51d68;
   --rim: rgb(255 255 255 / 0.95);
   --rim-soft: rgb(120 110 100 / 0.16);
   --sh-soft: 0 1px 2px rgb(40 30 20 / 0.04), 0 10px 30px -18px rgb(40 30 20 / 0.14);

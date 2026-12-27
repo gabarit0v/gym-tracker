@@ -7,12 +7,17 @@ import type { Exercise, Session, SessionExercise, SetEntry, SetType } from '../d
 import { MUSCLE_LABELS } from '../db/types'
 import { Button, Card, Empty, Field, Header, IconButton, NumField, Page, Rolling, Sheet, Skeleton, Toggle, areaCls, inputCls, kg, tons } from '../components/ui'
 import { confirmDialog } from '../components/dialog'
-import { BoltIcon, CheckIcon, DumbbellIcon, MinusIcon, MoreIcon, NoteIcon, PlateIcon } from '../components/icons'
+import { CheckIcon, DumbbellIcon, LinkIcon, MinusIcon, MoreIcon, NoteIcon, OrderIcon, PlateIcon, ReplaceIcon, TrashIcon, UnlinkIcon } from '../components/icons'
 import { haptic, reducedMotion } from '../lib/motion'
 import { sessionVolume } from '../lib/stats'
 import { ExercisePicker } from '../components/ExercisePicker'
 import { PlateCalc } from '../components/PlateCalc'
 import { startTimer, stopTimer, unlockAudio } from '../lib/timer'
+import { join, leave, placeInSet, removeOne } from '../lib/supersets'
+import { ActionList, SupersetSheet } from '../components/ExerciseActions'
+import { AdviceNote, useAiTips } from '../components/AdviceNote'
+import { ReorderSheet } from '../components/ReorderSheet'
+import { SetBar, SetPill, blockClass } from '../components/superset'
 import { roundToStep } from '../lib/progression'
 import { fromInputValue, toInputValue } from '../lib/datetime'
 import { autoPublish } from '../cloud/publish'
@@ -22,12 +27,6 @@ import { go } from '../router'
 
 const TYPE_LABEL: Record<SetType, string> = { normal: '', warmup: 'Р', drop: 'Д' }
 const NEXT_TYPE: Record<SetType, SetType> = { normal: 'warmup', warmup: 'drop', drop: 'normal' }
-const SUPERSET_COLORS = [
-  { ring: 'ring-series-1/60', dot: 'bg-series-1' },
-  { ring: 'ring-series-5/60', dot: 'bg-series-5' },
-  { ring: 'ring-series-3/60', dot: 'bg-series-3' },
-  { ring: 'ring-series-4/60', dot: 'bg-series-4' },
-]
 const SET_GRID = 'grid grid-cols-[2.25rem_1.3fr_1fr_3rem_3.5rem] items-center gap-1.5'
 
 function useElapsed(from: number) {
@@ -82,7 +81,13 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   const elapsed = useElapsed(session.startedAt)
   const [picker, setPicker] = useState(false)
   const [menu, setMenu] = useState(false)
+  // the menu of one exercise and what opens from it
+  const [act, setAct] = useState<{ kind: 'menu' | 'superset' | 'replace' | 'order'; uid: string } | null>(null)
+  const closing = useRef(false)
   const [plates, setPlates] = useState<number | null>(null)
+  useAiTips(session, (f) => {
+    if (!closing.current) setSession(f)
+  })
   const timerOn = settings.restTimerEnabled && !session.timerOff
 
   const updateEx = (uid: string, f: (e: SessionExercise) => SessionExercise) =>
@@ -118,19 +123,29 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
     setSession((s) => ({ ...s, exercises: [...s.exercises, se] }))
   }
 
-  const move = (uid: string, dir: -1 | 1) =>
-    setSession((s) => {
-      const arr = [...s.exercises]
-      const i = arr.findIndex((e) => e.uid === uid)
-      const j = i + dir
-      if (j < 0 || j >= arr.length) return s
-      ;[arr[i], arr[j]] = [arr[j], arr[i]]
-      return { ...s, exercises: arr }
-    })
+  const setList = (f: (l: SessionExercise[]) => SessionExercise[]) => setSession((s) => ({ ...s, exercises: f(s.exercises) }))
+  const nameOf = (e: SessionExercise) => exercises?.get(e.exerciseId)?.name ?? 'Упражнение удалено'
+  const doneIn = (e: SessionExercise) => e.sets.filter((x) => x.done).length
+
+  /** Takes the same place, superset and number of sets; weights come from the history of the new exercise */
+  const replace = async (old: SessionExercise, ex: Exercise) => {
+    if (ex.id === old.exerciseId) return
+    if (doneIn(old) && !(await confirmDialog('Заменить упражнение?', { text: `Выполненные подходы упражнения «${nameOf(old)}» не сохранятся.`, ok: 'Заменить', danger: true }))) return
+    const fresh = await buildSessionExercise(ex, { sets: old.sets.filter((x) => x.type === 'normal').length || undefined, dropset: old.dropset })
+    setList((l) => l.map((e) => (e.uid === old.uid ? { ...fresh, uid: old.uid, superset: e.superset } : e)))
+  }
+
+  const remove = async (uid: string) => {
+    const e = session.exercises.find((x) => x.uid === uid)
+    if (!e) return
+    if (doneIn(e) && !(await confirmDialog('Удалить упражнение?', { text: `Выполненные подходы упражнения «${nameOf(e)}» не сохранятся.`, ok: 'Удалить', danger: true }))) return
+    setList((l) => removeOne(l, uid))
+  }
 
   const finish = async () => {
     const doneSets = session.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)
     if (!doneSets && !(await confirmDialog('Завершить без подходов?', { text: 'Ни одного отмеченного подхода.', ok: 'Завершить' }))) return
+    closing.current = true
     stopTimer()
     await finishWorkout(session)
     // must never get in the way of a finished workout
@@ -142,12 +157,14 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
 
   const discard = async () => {
     if (!(await confirmDialog('Удалить тренировку?', { text: 'Она не сохранится в истории.', ok: 'Удалить', danger: true }))) return
+    closing.current = true
     stopTimer()
     await discardWorkout(session.id!)
     go('/')
   }
 
   const allSets = session.exercises.flatMap((e) => e.sets)
+  const target = act && session.exercises.find((e) => e.uid === act.uid)
   const doneCount = allSets.filter((s) => s.done).length
 
   if (!exercises)
@@ -174,7 +191,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
       />
       <Page flip={session.exercises.map((e) => `${e.uid}:${e.sets.length}`).join()}>
         <Card>
-          {session.programName && <p className="mb-1 text-sm text-muted">{session.programName}</p>}
+          {session.programName && session.programName !== session.dayName && <p className="mb-1 text-sm text-muted">{session.programName}</p>}
           <div className="flex items-end justify-between gap-3">
             <p>
               <Rolling text={String(doneCount)} className="text-3xl font-bold tracking-tight" />
@@ -191,29 +208,23 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
 
         {session.exercises.map((ex, exIdx) => {
           const info = exercises.get(ex.exerciseId)
-          const group = ex.superset ? SUPERSET_COLORS[(ex.superset.charCodeAt(0) - 65) % SUPERSET_COLORS.length] : null
+          const place = placeInSet(session.exercises, exIdx)
           return (
-            <Card key={ex.uid} flip={ex.uid} className={group ? `ring-2 ${group.ring}` : ''}>
+            <Card key={ex.uid} flip={ex.uid} className={blockClass(place)}>
+              <SetBar place={place} />
               <div className="mb-2 flex items-start gap-1">
                 <div className="min-w-0 flex-1">
-                  {group && (
-                    <div className="mb-0.5 flex items-center gap-1.5 text-sm font-semibold text-muted">
-                      <span className={`h-2.5 w-2.5 rounded-full ${group.dot}`} />
-                      Суперсет {ex.superset}
-                    </div>
-                  )}
+                  {place && <div className="mb-1.5"><SetPill place={place} long={place.first} /></div>}
                   <button className="text-left text-xl leading-snug font-bold tracking-tight" onClick={() => info && go(`/stats/exercise/${info.id}`)}>
                     {info?.name ?? 'Упражнение удалено'}
                   </button>
                 </div>
-                <ExerciseMenu
-                  onUp={exIdx > 0 ? () => move(ex.uid, -1) : undefined}
-                  onDown={exIdx < session.exercises.length - 1 ? () => move(ex.uid, 1) : undefined}
-                  onRemove={async () => {
-                    if (await confirmDialog('Убрать упражнение из тренировки?', { ok: 'Убрать', danger: true })) setSession((s) => ({ ...s, exercises: s.exercises.filter((e) => e.uid !== ex.uid) }))
-                  }}
-                  onPlates={info?.equipment === 'barbell' ? () => setPlates(ex.sets.find((s) => !s.done)?.weight ?? ex.sets[0]?.weight ?? 60) : undefined}
-                />
+                {info?.equipment === 'barbell' && (
+                  <button className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-card2 px-3 text-sm font-semibold" onClick={() => setPlates(ex.sets.find((s) => !s.done)?.weight ?? ex.sets[0]?.weight ?? 60)}>
+                    <PlateIcon size={18} /> Блины
+                  </button>
+                )}
+                <IconButton label="Действия с упражнением" className="-mr-1 text-muted" onClick={() => setAct({ kind: 'menu', uid: ex.uid })}><MoreIcon /></IconButton>
               </div>
               <p className="-mt-2 mb-3 text-sm text-muted">
                 {info ? `${MUSCLE_LABELS[info.muscle]} · ` : ''}{ex.repMin}–{ex.repMax} повт · отдых {ex.restSec}с
@@ -221,7 +232,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
               {info?.notes && (
                 <p className="mb-2 flex gap-2 rounded-2xl bg-warn/12 px-3 py-2 text-sm text-warn"><NoteIcon size={18} className="mt-px shrink-0" />{info.notes}</p>
               )}
-              {ex.hint && <p className="mb-2 flex gap-2 rounded-2xl bg-accent/12 px-3 py-2 text-sm text-accent"><BoltIcon size={18} className="mt-px shrink-0" />{ex.hint}</p>}
+              <AdviceNote hint={ex.hint} tip={ex.tip} />
 
               <div className={`${SET_GRID} text-center text-xs font-medium text-muted`}>
                 <span>№</span>
@@ -284,6 +295,41 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
       </Page>
 
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onPick={addExercise} />
+      {target && act.kind === 'menu' && (
+        <Sheet open onClose={() => setAct(null)} title={nameOf(target)}>
+          <ActionList
+            actions={[
+              { icon: <OrderIcon />, label: 'Изменить порядок упражнений', onClick: () => setAct({ kind: 'order', uid: target.uid }) },
+              { icon: <ReplaceIcon />, label: 'Заменить упражнение', onClick: () => setAct({ kind: 'replace', uid: target.uid }) },
+              target.superset
+                ? { icon: <UnlinkIcon />, label: 'Убрать из суперсета', onClick: () => { setAct(null); setList((l) => leave(l, target.uid)) } }
+                : session.exercises.length > 1 && { icon: <LinkIcon />, label: 'Добавить в суперсет', onClick: () => setAct({ kind: 'superset', uid: target.uid }) },
+              { icon: <TrashIcon />, label: 'Удалить упражнение', danger: true, onClick: () => { setAct(null); void remove(target.uid) } },
+            ]}
+          />
+          <p className="px-1 text-sm text-muted">Изменения относятся только к этой тренировке, программа останется прежней.</p>
+        </Sheet>
+      )}
+      {target && act.kind === 'superset' && (
+        <SupersetSheet list={session.exercises} uid={target.uid} label={nameOf} onClose={() => setAct(null)} onPick={(to) => { setAct(null); setList((l) => join(l, target.uid, to)) }} />
+      )}
+      {act?.kind === 'order' && (
+        <ReorderSheet
+          list={session.exercises}
+          label={nameOf}
+          sub={(e) => (doneIn(e) ? `Выполнено подходов: ${doneIn(e)} из ${e.sets.length}` : `Подходов: ${e.sets.length}`)}
+          onChange={(l) => setList(() => l)}
+          onRemove={(uid) => void remove(uid)}
+          onClose={() => setAct(null)}
+        />
+      )}
+      <ExercisePicker
+        open={act?.kind === 'replace'}
+        title="Заменить упражнение"
+        muscle={target ? exercises.get(target.exerciseId)?.muscle : undefined}
+        onClose={() => setAct(null)}
+        onPick={(e) => target && void replace(target, e)}
+      />
       {plates != null && <PlateCalc open onClose={() => setPlates(null)} initial={plates} />}
       <Sheet open={menu} onClose={() => setMenu(false)} title="Тренировка">
         {settings.restTimerEnabled ? (
@@ -337,37 +383,5 @@ function SetCheck({ done, onClick }: { done: boolean; onClick: () => void }) {
         </span>
       </span>
     </button>
-  )
-}
-
-function ExerciseMenu({ onUp, onDown, onRemove, onPlates }: { onUp?: () => void; onDown?: () => void; onRemove: () => void; onPlates?: () => void }) {
-  const [open, setOpen] = useState(false)
-  const item = (label: string, f?: () => void, danger?: boolean) =>
-    f && (
-      <Button
-        variant={danger ? 'danger' : 'secondary'}
-        className="w-full"
-        onClick={() => {
-          setOpen(false)
-          f()
-        }}
-      >
-        {label}
-      </Button>
-    )
-  return (
-    <>
-      {onPlates && (
-        <button className="flex h-11 items-center gap-1.5 rounded-full bg-card2 px-3 text-sm font-semibold" onClick={onPlates}>
-          <PlateIcon size={18} /> Блины
-        </button>
-      )}
-      <IconButton label="Действия" className="-mr-1 text-muted" onClick={() => setOpen(true)}><MoreIcon /></IconButton>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Упражнение">
-        {item('↑ Выше', onUp)}
-        {item('↓ Ниже', onDown)}
-        {item('Убрать из тренировки', onRemove, true)}
-      </Sheet>
-    </>
   )
 }

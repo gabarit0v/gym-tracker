@@ -1,8 +1,9 @@
-/** Minimal RFC 4180 CSV parser (quotes, escaped quotes, newlines inside quotes). Auto-detects , or ; */
+/** Minimal RFC 4180 CSV parser (quotes, escaped quotes, newlines inside quotes). Auto-detects comma, semicolon or tab */
 export function parseCSV(text: string): string[][] {
   text = text.replace(/^﻿/, '')
   const firstLine = text.split(/\r?\n/, 1)[0] ?? ''
-  const delim = (firstLine.match(/;/g)?.length ?? 0) > (firstLine.match(/,/g)?.length ?? 0) ? ';' : ','
+  const count = (d: string) => firstLine.split(d).length
+  const delim = [',', ';', '\t'].reduce((a, b) => (count(b) > count(a) ? b : a))
   const rows: string[][] = []
   let row: string[] = []
   let cell = ''

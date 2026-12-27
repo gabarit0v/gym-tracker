@@ -4,6 +4,7 @@ import type { Exercise, ProgramExercise, Session, SessionExercise, SetEntry } fr
 import { suggestNext, roundToStep, type WorkSet } from '../lib/progression'
 import { isWorking } from '../lib/stats'
 import { uid } from '../lib/id'
+import { gather } from '../lib/supersets'
 
 /** Working sets of an exercise per finished session, oldest -> newest */
 export async function exerciseWorkHistory(exerciseId: number, limit = 8): Promise<WorkSet[][]> {
@@ -77,6 +78,7 @@ export async function startWorkout(programId?: number, dayId?: string): Promise<
         const ex = await db.exercises.get(pe.exerciseId)
         if (ex) session.exercises.push(await buildSessionExercise(ex, pe))
       }
+      session.exercises = gather(session.exercises)
     }
   }
   return db.sessions.add(session)
@@ -90,7 +92,7 @@ export async function finishWorkout(s: Session) {
   const exercises = s.exercises
     .map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) }))
     .filter((e) => e.sets.length > 0)
-  await db.sessions.put({ ...s, exercises, status: 'done', finishedAt: Date.now() })
+  await db.sessions.put({ ...s, exercises: gather(exercises), status: 'done', finishedAt: Date.now() })
 }
 
 export async function discardWorkout(id: number) {

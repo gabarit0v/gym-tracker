@@ -53,6 +53,11 @@ describe('contrast (WCAG AA, 4.5:1 for text)', () => {
         // tinted surfaces
         for (const ink of ['fg', 'muted']) for (const c of ['ok', 'accent', 'warn']) check(`${ink} on ${c} tint`, rgb(v[ink]), tint(v[c], v.card, 0.12))
         for (const c of ['accent', 'warn', 'drop', 'danger']) check(`${c} on own tint`, rgb(v[c]), tint(v[c], v.card, 0.12))
+        for (const n of [1, 2, 3, 4, 5]) {
+          check(`superset ${n}`, rgb(v[`set-${n}`]), rgb(v.card))
+          check(`superset ${n} on own tint`, rgb(v[`set-${n}`]), tint(v[`set-${n}`], v.card, 0.12))
+          check(`superset ${n} on card2 tint`, rgb(v[`set-${n}`]), tint(v[`set-${n}`], v.card2, 0.12))
+        }
         expect(bad).toEqual([])
       })
 })

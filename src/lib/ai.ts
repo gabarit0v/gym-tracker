@@ -164,10 +164,13 @@ export async function buildContext(): Promise<string> {
   return composeContext({ programs, exercises, sessions, body })
 }
 
-export async function callModel(ai: AiSettings, history: ChatMessage[], context: string): Promise<string> {
+/** Whether the person has set up an AI: the server one (owner and admin) or their own key */
+export const aiReady = (ai: AiSettings, role: string | null) => (ai.provider === 'cloud' ? role === 'owner' || role === 'admin' : !!ai.apiKey.trim())
+
+export const callModel = (ai: AiSettings, history: ChatMessage[], context: string) => askModel(ai, `${SYSTEM}\n\n# КОНТЕКСТ\n${context}`, history.slice(-12))
+
+export async function askModel(ai: AiSettings, system: string, msgs: Pick<ChatMessage, 'role' | 'text'>[]): Promise<string> {
   if (ai.provider !== 'cloud' && !ai.apiKey.trim()) throw new AiError('nokey', 'Не задан API-ключ. Добавь его в Настройках → ИИ.')
-  const system = `${SYSTEM}\n\n# КОНТЕКСТ\n${context}`
-  const msgs = history.slice(-12)
   let res: Response
   try {
     if (ai.provider === 'cloud') {

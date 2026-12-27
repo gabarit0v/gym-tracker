@@ -256,7 +256,7 @@ function SheetBody({ onClose, title, children }: { onClose: () => void; title: s
     let state: 'no' | 'maybe' | 'drag' = 'no'
     const start = (e: TouchEvent) => {
       const t = e.touches[0]
-      const ok = e.touches.length === 1 && el.scrollTop <= 0 && !(e.target as Element).closest('textarea, select')
+      const ok = e.touches.length === 1 && el.scrollTop <= 0 && !(e.target as Element).closest('textarea, select, [data-drag]')
       state = ok ? 'maybe' : 'no'
       from = last = t.clientY
       side = t.clientX
