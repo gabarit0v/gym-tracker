@@ -21,7 +21,7 @@ export function ExercisePicker({ open, onClose, onPick }: { open: boolean; onClo
         {list.map((e) => (
           <button
             key={e.id}
-            className="flex min-h-14 w-full items-center justify-between gap-2 text-left active:bg-card2"
+            className="tap-soft flex min-h-14 w-full items-center justify-between gap-3 text-left"
             onClick={() => {
               onPick(e)
               setQ('')
@@ -29,7 +29,7 @@ export function ExercisePicker({ open, onClose, onPick }: { open: boolean; onClo
             }}
           >
             <span>{e.name}</span>
-            <span className="text-sm text-muted">{MUSCLE_LABELS[e.muscle]}</span>
+            <span className="shrink-0 text-sm text-muted">{MUSCLE_LABELS[e.muscle]}</span>
           </button>
         ))}
         {!list.length && <p className="py-4 text-muted">Ничего не нашлось. Создай своё кнопкой выше.</p>}
