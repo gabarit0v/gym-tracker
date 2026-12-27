@@ -30,6 +30,7 @@ export async function enqueuePost(post: Omit<OutboxPost, 'id' | 'createdAt'>): P
 }
 
 let running: Promise<number> | null = null
+let again: { userId: string; retryFailed: boolean } | null = null
 
 /**
  * Sends everything that waits, oldest first. Returns how many posts were published. Never throws.
@@ -37,7 +38,21 @@ let running: Promise<number> | null = null
  * refuses a second copy, and that refusal means "already there".
  */
 export function flushOutbox(server: PostServer, userId: string, retryFailed = false): Promise<number> {
-  return (running ??= flush(server, userId, retryFailed).finally(() => {
+  if (running) {
+    // called while a request hangs: a post may have been added or the network may be back, so go through the queue once more
+    again = { userId, retryFailed: retryFailed || !!again?.retryFailed }
+    return running
+  }
+  const work = async () => {
+    let sent = await flush(server, userId, retryFailed)
+    while (again) {
+      const next = again
+      again = null
+      sent += await flush(server, next.userId, next.retryFailed)
+    }
+    return sent
+  }
+  return (running = work().finally(() => {
     running = null
   }))
 }

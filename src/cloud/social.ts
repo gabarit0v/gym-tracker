@@ -33,6 +33,8 @@ export interface Post extends Person {
   like_count: number
   comment_count: number
   liked: boolean
+  /** when this copy was loaded; a tap on the heart after that wins */
+  loaded_at: number
 }
 export interface Comment extends Person {
   id: string
@@ -79,7 +81,7 @@ async function call<T>(request: () => PromiseLike<{ data: unknown; error: unknow
 }
 
 const from = (table: string) => supabase().from(table)
-const toPost = (row: Post): Post => ({ ...row, summary: parseSummary(row.summary) })
+const toPost = (row: Post): Post => ({ ...row, summary: parseSummary(row.summary), loaded_at: Date.now() })
 
 // ---------- profiles ----------
 export const getProfile = (id: string) => call<Profile | null>(() => from('profiles').select(`${PERSON},bio,is_private`).eq('user_id', id).maybeSingle())

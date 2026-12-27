@@ -52,6 +52,23 @@ describe('outbox', () => {
     expect(await db.sessions.get(1)).toMatchObject({ postId: id, postedAt: expect.any(Number) })
   })
 
+  it('takes a post that was added while another one is being sent', async () => {
+    const s = new Fake()
+    let open = () => {}
+    const gate = new Promise<void>((r) => (open = r))
+    const insert = s.insertPost.bind(s)
+    s.insertPost = async (p) => { if (p.title === 'T1') await gate; await insert(p) }
+    await enqueuePost(draft(1))
+    const first = flushOutbox(s, ME)
+    await new Promise((r) => setTimeout(r, 5))
+    await enqueuePost(draft(2))
+    const second = flushOutbox(s, ME)
+    open()
+    await Promise.all([first, second])
+    expect(s.log).toEqual(['post T1', 'post T2'])
+    expect(await db.outbox.count()).toBe(0)
+  })
+
   it('without a network everything stays and goes later in the same order', async () => {
     const s = new Fake()
     await enqueuePost(draft(1))

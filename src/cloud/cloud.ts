@@ -3,7 +3,7 @@ import { cloudEnabled } from './config'
 import { supabase } from './client'
 import { supabaseRemote } from './remote'
 import { forgetAll } from './remoteData'
-import type { Profile } from './social'
+import { getProfile, type Profile } from './social'
 import { syncExercises, type Role, type SyncResult } from './sync'
 
 const KEY = 'gym-cloud'
@@ -57,6 +57,7 @@ export async function signIn(email: string, password: string) {
     throw new Error('Для этого аккаунта не выдана роль. Напиши владельцу.')
   }
   write({ email: data.user?.email ?? email, role, userId: data.user?.id })
+  void refreshProfile()
 }
 
 export async function signOut() {
@@ -67,6 +68,19 @@ export async function signOut() {
 }
 
 export const rememberProfile = (profile: Profile | null) => write({ profile: profile ?? undefined })
+
+/** Keeps the copy of my profile up to date, also after it was changed on another phone. Quiet. */
+export async function refreshProfile() {
+  try {
+    const id = cloudEnabled ? await currentUserId() : null
+    if (!id) return
+    const p = await getProfile(id)
+    // signed out or changed the account meanwhile
+    if (read().userId === id) rememberProfile(p)
+  } catch {
+    // no network, or the feed is not set up on the server: the old copy stays
+  }
+}
 
 /** Id of the signed in person. Works offline; logins made before the feed existed are filled in here. */
 export async function currentUserId(): Promise<string | null> {
