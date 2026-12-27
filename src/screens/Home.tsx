@@ -10,7 +10,7 @@ import { isFresh, useBackupState } from '../cloud/backup'
 import { HomeBackup } from '../components/CloudBackup'
 import { nextInRotation } from '../lib/rotation'
 import { sessionSetCount, sessionVolume } from '../lib/stats'
-import { DAY, dayKey, fmtDate, fmtDuration, weekStart } from '../lib/dates'
+import { DAY, dayKey, fmtDate, fmtDuration, fmtMonth, weekStart } from '../lib/dates'
 import { Button, Card, Empty, Header, Page, Rolling, SectionTitle, Sheet, Skeleton, tons } from '../components/ui'
 import { Brand } from '../components/Brand'
 import { FreshRecap, RecapSection } from '../components/RecapCards'
@@ -146,7 +146,7 @@ function DateBadge({ ts }: { ts: number }) {
   return (
     <div className="flex h-13 w-13 shrink-0 flex-col items-center justify-center rounded-2xl bg-card2" title={fmtDate(ts)}>
       <span className="text-lg leading-tight font-bold tabular-nums">{d.getDate()}</span>
-      <span className="text-xs leading-tight text-muted">{d.toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '')}</span>
+      <span className="text-xs leading-tight text-muted">{fmtMonth(ts).replace('.', '')}</span>
     </div>
   )
 }

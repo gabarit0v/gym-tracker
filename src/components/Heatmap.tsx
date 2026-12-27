@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { dayKey, DAY, weekStart } from '../lib/dates'
 import { Reveal } from './charts'
 
@@ -10,7 +10,7 @@ const HEIGHT = 7 * (cell + gap) + 18
 const MONTHS = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']
 
 /** GitHub-style calendar: columns are weeks (Mon..Sun), last `weeks` weeks. */
-export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks?: number }) {
+export const Heatmap = memo(function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks?: number }) {
   const [sel, setSel] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   // newest weeks are on the right: start scrolled to the end
@@ -69,4 +69,4 @@ export function Heatmap({ days, weeks = 26 }: { days: Map<string, number>; weeks
       <p className="mt-1 h-5 text-sm text-muted">{sel ? `${sel.split('-').reverse().join('.')}: ${days.get(sel) ? `тренировок ${days.get(sel)}` : 'отдых'}` : 'Нажмите на клетку, чтобы увидеть дату'}</p>
     </div>
   )
-}
+})

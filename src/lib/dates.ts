@@ -15,10 +15,17 @@ export const weekStart = (ts: number) => {
   return d.getTime()
 }
 
-export const fmtDate = (ts: number) =>
-  new Date(ts).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short', year: 'numeric' })
-
-export const fmtShort = (ts: number) => new Date(ts).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })
+// made once: toLocaleDateString builds a new formatter every time, which is slow in long lists and charts
+const formatter = (o: Intl.DateTimeFormatOptions) => {
+  const f = new Intl.DateTimeFormat('ru-RU', o)
+  return (ts: number) => f.format(ts)
+}
+export const fmtDate = formatter({ day: 'numeric', month: 'short', year: 'numeric' })
+export const fmtShort = formatter({ day: 'numeric', month: 'short' })
+/** "дек." */
+export const fmtMonth = formatter({ month: 'short' })
+export const fmtMonthYear = formatter({ month: 'short', year: '2-digit' })
+export const fmtMonthLong = formatter({ month: 'long', year: 'numeric' })
 
 export const fmtDuration = (ms: number) => {
   const m = Math.round(ms / 60000)

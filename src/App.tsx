@@ -8,6 +8,7 @@ import { useRoute, go } from './router'
 import { RestTimer } from './components/RestTimer'
 import { DialogHost } from './components/dialog'
 import { NextIcon } from './components/icons'
+import { preloadCharts } from './components/charts'
 import { TabBar } from './components/TabBar'
 import { HomeScreen } from './screens/Home'
 import { WorkoutScreen } from './screens/Workout'
@@ -101,7 +102,7 @@ export default function App() {
     // ask the browser not to evict our IndexedDB under storage pressure
     void navigator.storage?.persist?.()
     void refreshProfile()
-    const stop = [watchOutbox(), watchTraining(), watchRequests(), watchBackup()]
+    const stop = [watchOutbox(), watchTraining(), watchRequests(), watchBackup(), preloadCharts()]
     return () => stop.forEach((f) => f())
   }, [])
   const root = '/' + (path.split('/')[1] ?? '')

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { useSettings } from '../db/settings'
@@ -48,10 +48,33 @@ export function WorkoutScreen() {
       loaded.current = true
     })
   }, [])
-  // persist every change: the workout survives closing the app
+  // Every change is kept: the workout survives closing the app. Writing waits for a short pause, because each
+  // write also wakes up the rest of the app, and while a weight is being typed that would happen on every digit.
+  const unsaved = useRef<Session | null>(null)
+  const flush = useCallback(async () => {
+    const s = unsaved.current
+    unsaved.current = null
+    if (s && loaded.current) await saveSession(s)
+  }, [])
+  const first = useRef(true)
   useEffect(() => {
-    if (loaded.current && session) void saveSession(session)
-  }, [session])
+    if (!loaded.current || !session) return
+    if (first.current) return void (first.current = false) // just read from there
+    unsaved.current = session
+    const t = setTimeout(flush, 300)
+    return () => clearTimeout(t)
+  }, [session, flush])
+  // hiding the app or leaving the screen does not wait
+  useEffect(() => {
+    const now = () => void flush()
+    document.addEventListener('visibilitychange', now)
+    window.addEventListener('pagehide', now)
+    return () => {
+      document.removeEventListener('visibilitychange', now)
+      window.removeEventListener('pagehide', now)
+      now()
+    }
+  }, [flush])
 
   if (session === undefined)
     return (
@@ -74,12 +97,13 @@ export function WorkoutScreen() {
     <ActiveWorkout
       session={session}
       setSession={(f) => setSession((s) => (s && loaded.current ? f(s) : s))}
+      flush={flush}
       onDiscard={() => (loaded.current = false)} // nothing may be written after that
     />
   )
 }
 
-function ActiveWorkout({ session, setSession, onDiscard }: { session: Session; setSession: (f: (s: Session) => Session) => void; onDiscard: () => void }) {
+function ActiveWorkout({ session, setSession, flush, onDiscard }: { session: Session; setSession: (f: (s: Session) => Session) => void; /** writes the latest changes now */ flush: () => Promise<void>; onDiscard: () => void }) {
   const settings = useSettings()
   const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [])
   const [picker, setPicker] = useState(false)
@@ -146,6 +170,7 @@ function ActiveWorkout({ session, setSession, onDiscard }: { session: Session; s
     const doneSets = session.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)
     if (!doneSets && !(await confirmDialog('Завершить тренировку?', { text: 'Выполненных подходов нет.', ok: 'Завершить' }))) return
     stopTimer()
+    await flush()
     await beginFinishing(session.id!)
     go('/workout/save') // the workout stays active until it is saved there, "back" returns to it
   }

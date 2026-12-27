@@ -69,8 +69,11 @@ function Overview({ sessions, exercises }: P) {
     localStorage.setItem('statsPeriod', v)
     setPeriod(v)
   }
-  const now = Date.now()
-  const firstTs = sessions.length ? Math.min(...sessions.map((s) => s.startedAt)) : now
+  // fixed until something changes: with a new "now" on every draw all the sums below would be counted again
+  const { now, firstTs } = useMemo(() => {
+    const now = Date.now()
+    return { now, firstTs: sessions.reduce((a, s) => Math.min(a, s.startedAt), now) }
+  }, [sessions])
   const weeksN = PERIODS.find((p) => p[0] === period)?.[2] ?? null
   const to = now + 1
   const from = weeksN ? weekStart(now) - (weeksN - 1) * 7 * DAY : weekStart(firstTs)
