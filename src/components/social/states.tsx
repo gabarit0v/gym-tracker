@@ -1,12 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button, Card, Empty, Page, Skeleton } from '../ui'
-import { CloudIcon, OfflineIcon, UserIcon } from '../icons'
-import { currentUserId, rememberProfile, useCloud } from '../../cloud/cloud'
+import { CheckIcon, CloudIcon, LockIcon, OfflineIcon, UserIcon } from '../icons'
+import { accessOf, checkAccess, currentUserId, rememberProfile, signOut, useCloud } from '../../cloud/cloud'
 import { cloudEnabled } from '../../cloud/config'
-import type { CloudError } from '../../cloud/errors'
+import { toCloudError, type CloudError } from '../../cloud/errors'
 import { getProfile, type Profile } from '../../cloud/social'
 import { useRemote } from '../../cloud/remoteData'
 import { go } from '../../router'
+import { alertDialog } from '../dialog'
 
 /** What to show instead of data that could not be loaded */
 export function Problem({ error, onRetry }: { error: CloudError; onRetry: () => void }) {
@@ -15,7 +16,7 @@ export function Problem({ error, onRetry }: { error: CloudError; onRetry: () => 
     return (
       <Empty icon={<UserIcon size={30} />} title="Нужно войти заново">
         <p className="mb-4">Вход в облако устарел.</p>
-        <Button variant="primary" onClick={() => go('/settings')}>В настройки</Button>
+        <Button variant="primary" onClick={() => void signOut().then(() => go('/login'))}>Войти</Button>
       </Empty>
     )
   const offline = error.kind === 'offline'
@@ -42,7 +43,7 @@ export interface Me {
 export function useMe() {
   const cloud = useCloud()
   const [id, setId] = useState(cloud.userId ?? null)
-  const signedIn = cloudEnabled && !!cloud.email
+  const signedIn = cloudEnabled && accessOf(cloud) === 'in'
   useEffect(() => {
     if (!signedIn) setId(null)
     else void currentUserId().then(setId)
@@ -57,16 +58,53 @@ export function useMe() {
   return { signedIn, id, profile, error: remote.error, reload: remote.reload }
 }
 
+/** Signed in, but the owner has not opened the access: the rest of the app works as usual meanwhile */
+export function Waiting({ children }: { children?: ReactNode }) {
+  const cloud = useCloud()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const waiting = accessOf(cloud) === 'waiting'
+  const check = async () => {
+    setBusy(true)
+    setMsg(null)
+    try {
+      const a = await checkAccess()
+      if (a === 'rejected') await alertDialog('Заявку отклонили', 'Аккаунт удалён. Тренировки на этом телефоне остались. Если это ошибка, напиши владельцу и зарегистрируйся ещё раз.')
+      else if (a === 'in') await alertDialog('Доступ открыт', 'Лента, профиль и общие упражнения уже работают.')
+      else setMsg(a === 'waiting' ? 'Пока без ответа. Попробуй позже.' : 'Доступа пока нет.')
+    } catch (e) {
+      const err = toCloudError(e)
+      setMsg(err.kind === 'login' ? 'Вход устарел, или заявку отклонили. Выйди и войди заново.' : `${err.message}. Попробуй ещё раз.`)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Empty icon={waiting ? <CheckIcon size={30} /> : <LockIcon size={30} />} title={waiting ? 'Заявка отправлена' : 'Доступ закрыт'}>
+      <p className="mb-4">{waiting ? 'Ожидай одобрения владельца. Тренировки, программы и статистика работают уже сейчас.' : 'Для этого аккаунта доступ не выдан. Напиши владельцу. Тренировки на телефоне работают как обычно.'}</p>
+      <div className="space-y-2">
+        <Button variant="primary" className="w-full" disabled={busy} onClick={check}>{busy ? 'Проверяю…' : 'Проверить'}</Button>
+        {children}
+        <Button className="w-full" disabled={busy} onClick={() => void signOut()}>Выйти из аккаунта</Button>
+      </div>
+      <p role="status" className="mt-3 text-sm">{msg}</p>
+      {cloud.email && <p className="mt-2 text-sm">{cloud.email}</p>}
+    </Empty>
+  )
+}
+
 /** Shows its content only to a signed in person with a profile, otherwise explains what is missing. */
 export function SocialGate({ children }: { children: (me: Me) => ReactNode }) {
   const me = useMe()
+  const access = accessOf(useCloud())
   if (!cloudEnabled) return <Page><Empty icon={<CloudIcon size={30} />} title="Облако выключено">Лента, профили и подписки работают через облако. Тренировки, программы и статистика работают и без него.</Empty></Page>
+  if (access === 'waiting' || access === 'closed') return <Page><Waiting /></Page>
   if (!me.signedIn)
     return (
       <Page>
         <Empty icon={<UserIcon size={30} />} title="Войди, чтобы видеть друзей">
-          <p className="mb-4">Здесь тренировки тех, на кого ты подписан. Логин и пароль выдаёт владелец приложения.</p>
-          <Button variant="primary" onClick={() => go('/settings')}>Войти в настройках</Button>
+          <p className="mb-4">Здесь тренировки тех, на кого ты подписан. Новый аккаунт одобряет владелец приложения.</p>
+          <Button variant="primary" onClick={() => go('/login')}>Вход и регистрация</Button>
         </Empty>
       </Page>
     )

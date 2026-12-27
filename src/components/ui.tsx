@@ -373,3 +373,9 @@ export function Chip({ on, children, onClick, className = '' }: { on: boolean; c
 
 export const kg = (n: number) => `${Math.round(n * 100) / 100}`
 export const tons = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1)} т` : `${Math.round(n)} кг`)
+
+/** How many things wait for an answer. Nothing when there are none. */
+export function CountBadge({ n, label, className = '' }: { n: number; label: string; className?: string }) {
+  if (!n) return null
+  return <span className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 text-sm font-bold text-on-accent ${className}`}>{n > 99 ? '99+' : n}<span className="sr-only"> {label}</span></span>
+}

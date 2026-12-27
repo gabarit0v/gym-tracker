@@ -4,6 +4,7 @@ import { photoExt, type Photo } from '../lib/photo'
 import { supabase } from './client'
 import { CloudError, toCloudError } from './errors'
 import type { PostServer } from './outbox'
+import type { Role } from './sync'
 
 /** How long posts live. The same number is post_retention_days() in supabase/social.sql (a test compares them). */
 export const POST_RETENTION_DAYS = 30
@@ -83,6 +84,28 @@ async function call<T>(request: () => PromiseLike<{ data: unknown; error: unknow
 
 const from = (table: string) => supabase().from(table)
 const toPost = (row: Post): Post => ({ ...row, summary: parseSummary(row.summary), loaded_at: Date.now() })
+
+// ---------- account ----------
+export interface MyAccess {
+  role: Role | null
+  /** my own request to join, when there is one */
+  request: 'pending' | 'approved' | null
+  /** the login itself is gone: the owner rejected the request */
+  deleted?: boolean
+}
+export async function getMyAccess(me: string): Promise<MyAccess> {
+  const role = await call<Role | null>(() => supabase().rpc('my_role'))
+  if (role) return { role, request: null }
+  try {
+    const row = await call<{ status: 'pending' | 'approved' } | null>(() => from('signup_requests').select('status').eq('user_id', me).maybeSingle())
+    if (row) return { role: null, request: row.status }
+  } catch (e) {
+    if (toCloudError(e).kind !== 'setup') throw e // logins made by hand, before registration.sql
+  }
+  const { error } = await supabase().auth.getUser()
+  return { role: null, request: null, deleted: !!error && [401, 403, 404].includes(error.status ?? 0) }
+}
+export const countRequests = async () => (await call<unknown[]>(() => from('signup_requests').select('user_id').eq('status', 'pending').limit(100))).length
 
 // ---------- profiles ----------
 export const getProfile = (id: string) => call<Profile | null>(() => from('profiles').select(`${PERSON},bio,is_private`).eq('user_id', id).maybeSingle())

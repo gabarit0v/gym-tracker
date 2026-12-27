@@ -3,15 +3,17 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { updateSettings, useSettings } from '../db/settings'
 import { exportCSV, exportJSON, importJSON } from '../db/backup'
 import { clearDemoData, hasDemoData } from '../db/seed'
-import { Button, Card, Field, Header, IconButton, NumField, Page, SectionTitle, Segmented, Toggle, inputCls } from '../components/ui'
+import { Button, Card, CountBadge, Field, Header, IconButton, NumField, Page, SectionTitle, Segmented, Toggle, inputCls } from '../components/ui'
 import { ShareTrainingToggle } from '../components/social/ShareTraining'
 import { AppearanceCard } from '../components/AppearanceCard'
 import { alertDialog, confirmDialog } from '../components/dialog'
-import { EyeIcon, EyeOffIcon } from '../components/icons'
+import { EyeIcon, EyeOffIcon, NextIcon } from '../components/icons'
 import { fmtDate } from '../lib/dates'
 import { go } from '../router'
 import { cloudEnabled } from '../cloud/config'
-import { runSync, signIn, signOut, useCloud } from '../cloud/cloud'
+import { accessOf, runSync, signOut, useCloud } from '../cloud/cloud'
+import { useWaiting } from '../cloud/admin'
+import { Waiting } from '../components/social/states'
 import { canShareExercises, markAllForPublishing } from '../cloud/sync'
 
 const MODELS: Record<'gemini' | 'openrouter', string[]> = {
@@ -50,7 +52,7 @@ export function SettingsScreen() {
           <Segmented value={s.prefill} onChange={(v) => updateSettings({ prefill: v })} options={[['suggested', 'Подсказку прогрессии'], ['last', 'Прошлый раз']]} />
         </Card>
 
-        {cloudEnabled && cloud.email && (
+        {cloudEnabled && accessOf(cloud) === 'in' && (
           <>
             <SectionTitle>Лента</SectionTitle>
             <Card className="space-y-2">
@@ -89,6 +91,7 @@ export function SettingsScreen() {
         </Card>
 
         {cloudEnabled && <CloudBlock />}
+        {cloudEnabled && cloud.role === 'owner' && <AdminBlock />}
 
         <SectionTitle>ИИ-тренер</SectionTitle>
         <Card className="space-y-3">
@@ -130,7 +133,7 @@ export function SettingsScreen() {
             </>
           )}
         </Card>
-        <p className="px-1 pt-2 text-center text-xs text-muted">Hevy Pro · все данные только на этом устройстве</p>
+        <p className="px-1 pt-2 text-center text-xs text-muted">Hevy Pro · данные живут на этом устройстве</p>
       </Page>
     </>
   )
@@ -157,8 +160,6 @@ const ROLE_LABEL = { owner: 'владелец', admin: 'админ', member: 'у
 
 function CloudBlock() {
   const cloud = useCloud()
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<string | null>(null)
 
@@ -180,9 +181,9 @@ function CloudBlock() {
 
   return (
     <>
-      <SectionTitle>Облако</SectionTitle>
+      <SectionTitle>Аккаунт</SectionTitle>
       <Card className="space-y-3">
-        {cloud.email ? (
+        {accessOf(cloud) === 'in' ? (
           <>
             <p className="text-sm">
               Вход выполнен: <b>{cloud.email}</b> ({cloud.role ? ROLE_LABEL[cloud.role] : '—'})
@@ -208,26 +209,29 @@ function CloudBlock() {
             </Button>}
             <Button className="w-full" disabled={busy} onClick={() => run(async () => void (await signOut()))}>Выйти</Button>
           </>
+        ) : cloud.email ? (
+          <Waiting />
         ) : (
           <>
-            <p className="text-sm text-muted">Вход нужен для ленты, подписок и общей библиотеки упражнений. Аккаунт выдаёт владелец.</p>
-            <Field label="Почта"><input className={inputCls} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-            <Field label="Пароль"><input className={inputCls} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
-            <Button
-              variant="primary"
-              className="w-full"
-              disabled={busy || !email || !password}
-              onClick={() => run(async () => {
-                await signIn(email, password)
-                setPassword('')
-                return sync()
-              })}
-            >
-              Войти
-            </Button>
+            <p className="text-sm text-muted">Аккаунт нужен для ленты, подписок, общих упражнений и копии данных в облаке. Новый аккаунт одобряет владелец.</p>
+            <Button variant="primary" className="w-full" onClick={() => go('/login')}>Вход и регистрация</Button>
           </>
         )}
         {msg && <p className="text-sm">{msg}</p>}
+      </Card>
+    </>
+  )
+}
+
+function AdminBlock() {
+  const n = useWaiting()
+  return (
+    <>
+      <SectionTitle>Администрирование</SectionTitle>
+      <Card onClick={() => go('/admin')} className="flex min-h-14 items-center gap-3">
+        <span className="flex-1 font-semibold">Заявки и люди</span>
+        <CountBadge n={n} label="заявок" />
+        <NextIcon size={20} className="shrink-0 text-muted" />
       </Card>
     </>
   )

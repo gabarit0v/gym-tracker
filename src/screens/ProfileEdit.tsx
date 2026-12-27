@@ -9,10 +9,9 @@ import { Avatar } from '../components/social/Avatar'
 import { useBlobUrl } from '../components/social/useBlobUrl'
 import { Problem, useMe } from '../components/social/states'
 import { Button, Card, Field, Header, Page, Skeleton, Toggle, areaCls, inputCls } from '../components/ui'
+import { USERNAME } from '../lib/account'
 import { AVATAR_SIDE, compressPhoto, type Photo } from '../lib/photo'
 import { back, go } from '../router'
-
-const USERNAME = /^[A-Za-z0-9_.]{3,20}$/
 
 export function ProfileEdit() {
   const me = useMe()
@@ -27,7 +26,7 @@ export function ProfileEdit() {
         ) : me.signedIn ? (
           <Skeleton heights={[160, 280]} />
         ) : (
-          <Card className="space-y-3"><p>Сначала войди в облако.</p><Button variant="primary" className="w-full" onClick={() => go('/settings')}>В настройки</Button></Card>
+          <Card className="space-y-3"><p>Сначала войди в облако.</p><Button variant="primary" className="w-full" onClick={() => go('/login')}>Войти</Button></Card>
         )}
       </Page>
     </>

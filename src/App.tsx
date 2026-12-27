@@ -29,8 +29,12 @@ import { CompareScreen } from './screens/Compare'
 import { PersonHistoryScreen } from './screens/PersonHistory'
 import { FollowListScreen, PeopleScreen, RequestsScreen } from './screens/People'
 import { ProfileEdit } from './screens/ProfileEdit'
+import { LoginScreen, Welcome } from './screens/Login'
+import { AdminScreen } from './screens/Admin'
 import { refreshProfile, syncQuietly } from './cloud/cloud'
+import { useWaiting, watchRequests } from './cloud/admin'
 import { watchTraining } from './cloud/training'
+import { decideWelcome, useWelcome } from './lib/welcome'
 import { watchOutbox } from './cloud/publish'
 
 function Screen({ path }: { path: string }) {
@@ -43,6 +47,8 @@ function Screen({ path }: { path: string }) {
   if (a === 'stats') return <StatsScreen />
   if (a === 'history' && b) return <SessionView id={+b} />
   if (a === 'settings') return <SettingsScreen />
+  if (a === 'login') return <LoginScreen />
+  if (a === 'admin') return <AdminScreen />
   if (a === 'import') return <ImportScreen />
   if (a === 'ai') return <AiChat />
   if (a === 'feed') return <FeedScreen />
@@ -73,6 +79,8 @@ function ActivePill() {
 
 export default function App() {
   const path = useRoute()
+  const welcome = useWelcome()
+  const requests = useWaiting()
   const active = useLiveQuery(() => db.sessions.where('status').equals('active').count(), [], 0)
   // reads only the dates from the index, so it stays cheap while sets are being saved
   const newRecap = useLiveQuery(
@@ -85,15 +93,26 @@ export default function App() {
     false,
   )
   useEffect(() => {
-    void seedIfEmpty().then(syncQuietly)
+    // the first screen has to know whether the app is new before the demo data appears
+    void decideWelcome().catch(() => false).then(seedIfEmpty).then(syncQuietly)
     // ask the browser not to evict our IndexedDB under storage pressure
     void navigator.storage?.persist?.()
     void refreshProfile()
-    const stop = [watchOutbox(), watchTraining()]
+    const stop = [watchOutbox(), watchTraining(), watchRequests()]
     return () => stop.forEach((f) => f())
   }, [])
   const root = '/' + (path.split('/')[1] ?? '')
   const onWorkout = root === '/workout'
+
+  if (welcome.show === null) return null
+  if (welcome.show)
+    return (
+      <>
+        <Welcome onDone={welcome.done} />
+        <DialogHost />
+        <div className="status-strip" />
+      </>
+    )
 
   return (
     <div className="screen overflow-x-clip">
@@ -103,7 +122,7 @@ export default function App() {
         {active > 0 && !onWorkout && <ActivePill />}
         <RestTimer />
       </div>
-      <TabBar root={root} dot={newRecap} />
+      <TabBar root={root} dot={newRecap} requests={requests} />
       <DialogHost />
       <div className="status-strip" />
     </div>
