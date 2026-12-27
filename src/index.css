@@ -330,6 +330,13 @@ button:not(:disabled, .no-press):active, .tap:active { transform: scale(0.94); t
 /* switching the theme cross-fades the whole screen */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
 
+/* a heart that was just tapped */
+@keyframes beat { 30% { transform: scale(1.35); } 60% { transform: scale(0.92); } }
+.beat { animation: beat 420ms ease-out; }
+/* waiting ring: pull to refresh, sending */
+@keyframes spin { to { transform: rotate(1turn); } }
+.spin { animation: spin 800ms linear infinite; }
+
 /* chat: the assistant is thinking */
 @keyframes dot { 0%, 60%, 100% { opacity: 0.35; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
 .dot { animation: dot 1.1s infinite; }

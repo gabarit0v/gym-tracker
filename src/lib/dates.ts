@@ -26,3 +26,14 @@ export const fmtDuration = (ms: number) => {
 }
 
 export const DAY = 86400000
+
+/** "только что", "5 мин", "3 ч", "вчера", then a date */
+export const fmtAgo = (ts: number, now = Date.now()) => {
+  const min = Math.floor((now - ts) / 60000)
+  if (min < 1) return 'только что'
+  if (min < 60) return `${min} мин`
+  if (dayKey(ts) === dayKey(now)) return `${Math.floor(min / 60)} ч`
+  const y = new Date(now)
+  y.setDate(y.getDate() - 1)
+  return dayKey(ts) === dayKey(y) ? 'вчера' : fmtShort(ts)
+}
