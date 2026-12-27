@@ -5,6 +5,7 @@ import { exportCSV, exportJSON, importJSON } from '../db/backup'
 import { aiReady } from '../lib/ai'
 import { clearDemoData, hasDemoData } from '../db/seed'
 import { Button, Card, CountBadge, Field, Header, IconButton, NumField, Page, SectionTitle, Segmented, Toggle, inputCls } from '../components/ui'
+import { VISIBILITY, VisibilityPicker } from '../components/social/VisibilityPicker'
 import { ShareTrainingToggle } from '../components/social/ShareTraining'
 import { CloudBackupBlock } from '../components/CloudBackup'
 import { AppearanceCard } from '../components/AppearanceCard'
@@ -58,9 +59,8 @@ export function SettingsScreen() {
           <>
             <SectionTitle>Лента</SectionTitle>
             <Card className="space-y-2">
-              <p className="text-sm text-muted">После завершения тренировки</p>
-              <Segmented value={s.publish} onChange={(v) => updateSettings({ publish: v })} options={[['ask', 'Спрашивать'], ['auto', 'Публиковать сразу']]} />
-              <p className="text-sm text-muted">{s.publish === 'auto' ? 'Тренировка публикуется автоматически, без фото и личной заметки.' : 'После тренировки приложение предложит добавить фото и опубликовать её.'}</p>
+              <p className="text-sm text-muted">Видимость новых тренировок. При сохранении тренировки её можно изменить.</p>
+              <VisibilityPicker value={s.visibility} onChange={(visibility) => updateSettings({ visibility })} isPrivate={!!cloud.profile?.is_private} options={VISIBILITY} />
               {cloud.profile && <ShareTrainingToggle profile={cloud.profile} />}
             </Card>
           </>

@@ -26,6 +26,12 @@ describe('buildTraining', () => {
     // a workout that was never finished counts as 6 hours at most
     expect(overview.weeks).toEqual([{ week: '2026-12-14', min: 60 + 360, volume: 400 + 600 + 412.5, n: 2 }, { week: '2026-04-06', min: 60, volume: 600, n: 1 }])
   })
+  it('leaves out workouts that were not meant for everybody, except for me', () => {
+    const some = sessions.map((s, i): Session => (i === 0 ? { ...s, visibility: 'me' } : i === 1 ? { ...s, visibility: 'followers' } : { ...s, visibility: 'all' }))
+    expect(buildTraining(some, list, []).overview.workouts).toBe(1)
+    expect(buildTraining(some, list, []).history.workouts).toHaveLength(1)
+    expect(buildTraining(some, list, [], true).overview.workouts).toBe(3)
+  })
   it('takes programs with their own sets and reps, skips deleted exercises', () => {
     expect(overview.programs).toEqual([{ name: 'Сила', days: [{ name: 'A', exercises: [{ name: 'Жим лёжа', sets: 5, reps: [5, 5] }, { name: 'Подтягивания', sets: 3, reps: [8, 12] }] }] }])
   })

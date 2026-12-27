@@ -7,7 +7,8 @@ import { Card, Button, Empty, Header, Page, Sheet, Skeleton, kg } from '../compo
 import { alertDialog, confirmDialog } from '../components/dialog'
 import { FeedIcon, TrophyIcon } from '../components/icons'
 import { Comments } from '../components/social/Comments'
-import { PostActions, PostAuthor, PostNumbers, PostPhotos } from '../components/social/PostCard'
+import { MentionText } from '../components/social/Mentions'
+import { MentionedNote, PostActions, PostAuthor, PostNumbers, PostPhotos } from '../components/social/PostCard'
 import { RemoteImage } from '../components/social/RemoteImage'
 import { Problem, SocialGate, StaleNote, type Me } from '../components/social/states'
 import { MUSCLE_LABELS } from '../db/types'
@@ -54,11 +55,12 @@ function Body({ id, me }: { id: string; me: Me }) {
       <StaleNote error={error} />
       <Card className="space-y-3">
         <PostAuthor post={post} />
+        <MentionedNote post={post} />
         <div>
           <h2 className="text-2xl leading-snug font-bold tracking-tight break-words">{post.title}</h2>
           <p className="text-sm text-muted">{fmtDate(Date.parse(post.started_at))}</p>
         </div>
-        {post.notes && <p className="break-words whitespace-pre-wrap">{post.notes}</p>}
+        {post.notes && <p className="break-words whitespace-pre-wrap"><MentionText text={post.notes} /></p>}
         <PostNumbers post={post} />
         <PostPhotos post={post} onOpen={setPhoto} />
         <PostActions post={post} me={me.id} onComments={() => document.getElementById('comments')?.scrollIntoView({ behavior: 'smooth' })} />

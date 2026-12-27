@@ -32,6 +32,8 @@ export interface Post extends Person {
   summary: PostSummary
   photo_paths: string[]
   created_at: string
+  /** missing until social.sql is run again */
+  visibility?: 'all' | 'followers'
   like_count: number
   comment_count: number
   liked: boolean
@@ -128,6 +130,8 @@ export const deleteTraining = (me: string) => call<null>(() => from('training').
 /** Search by nickname; an empty text gives everybody (the circle is small). */
 export const searchPeople = (text: string) =>
   call<Person[]>(() => from('profiles').select(PERSON).ilike('username', `%${likePattern(text)}%`).order('username').limit(30))
+/** Exact name from a mention, any letter case */
+export const findPerson = (username: string) => call<Person | null>(() => from('profiles').select(PERSON).ilike('username', likePattern(username)).maybeSingle())
 /** Nicknames may contain "_", which means "any letter" in a search pattern */
 export const likePattern = (text: string) => text.trim().replace(/^@/, '').replace(/[\\%_]/g, '\\$&')
 

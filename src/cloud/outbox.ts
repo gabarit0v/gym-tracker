@@ -12,6 +12,8 @@ export interface NewPost {
   notes: string
   summary: unknown
   photo_paths: string[]
+  /** left out for "everybody": that is what the server assumes, also one that does not know this column yet */
+  visibility?: 'followers'
 }
 
 /** The part of the server publishing needs. Real one: cloud/social.ts, tests use a fake. */
@@ -75,6 +77,7 @@ async function flush(server: PostServer, userId: string, retryFailed: boolean): 
         .insertPost({
           id: post.id, user_id: userId, started_at: new Date(post.startedAt).toISOString(), duration_min: post.durationMin,
           title: post.title, notes: post.notes, summary: post.summary, photo_paths: paths,
+          ...(post.visibility === 'followers' ? { visibility: post.visibility } : {}),
         })
         .catch(okIfThere)
       await db.transaction('rw', [db.outbox, db.sessions], async () => {

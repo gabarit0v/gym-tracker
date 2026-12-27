@@ -5,6 +5,7 @@ import type { Exercise, Session, SessionExercise, SetEntry, SetType } from '../d
 import { Button, Card, Field, Header, IconButton, NumField, Page, Rolling, Skeleton, areaCls, inputCls, kg, tons } from '../components/ui'
 import { confirmDialog } from '../components/dialog'
 import { CloseIcon, TrophyIcon } from '../components/icons'
+import { MentionText } from '../components/social/Mentions'
 import { PublishCard } from '../components/social/Publish'
 import { isPublished } from '../cloud/publish'
 import { ExercisePicker } from '../components/ExercisePicker'
@@ -51,7 +52,7 @@ export function SessionView({ id }: { id: number }) {
             <p><Rolling intro text={String(sessionSetCount(s))} className="block text-2xl font-bold tracking-tight text-fg" />подходов</p>
             {s.finishedAt && <p><Rolling intro text={fmtDuration(s.finishedAt - s.startedAt)} className="block text-2xl font-bold tracking-tight text-fg" />время</p>}
           </div>
-          {s.notes && <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-card2 px-3 py-2 text-sm">{s.notes}</p>}
+          {s.notes && <p className="mt-3 whitespace-pre-wrap rounded-2xl bg-card2 px-3 py-2 text-sm"><MentionText text={s.notes} /></p>}
         </Card>
         <PublishCard session={s} />
         {prs.length > 0 && (

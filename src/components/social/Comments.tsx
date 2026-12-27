@@ -8,6 +8,7 @@ import { alertDialog, confirmDialog } from '../dialog'
 import { CloseIcon, SendIcon } from '../icons'
 import { Card, IconButton, Skeleton } from '../ui'
 import { Avatar, personName } from './Avatar'
+import { MentionText } from './Mentions'
 
 export function Comments({ post, me, onChange }: { post: Post; me: string; onChange: () => void }) {
   const { data, error, reload } = useRemote(`comments:${post.id}`, () => getComments(post.id))
@@ -44,7 +45,7 @@ export function Comments({ post, me, onChange }: { post: Post; me: string; onCha
             <button className="shrink-0 rounded-full" aria-label={personName(c)} onClick={() => go(`/u/${c.user_id}`)}><Avatar person={c} size={36} /></button>
             <div className="min-w-0 flex-1">
               <p className="text-sm"><b>{personName(c)}</b> <span className="text-muted">{fmtAgo(Date.parse(c.created_at))}</span></p>
-              <p className="break-words whitespace-pre-wrap">{c.text}</p>
+              <p className="break-words whitespace-pre-wrap"><MentionText text={c.text} /></p>
             </div>
             {(c.user_id === me || post.user_id === me) && (
               <IconButton label="Удалить комментарий" className="-mt-1 -mr-2 text-muted" disabled={busy} onClick={async () => { if (await confirmDialog('Удалить комментарий?', { ok: 'Удалить', danger: true })) await act(() => deleteComment(c.id)) }}><CloseIcon size={18} /></IconButton>

@@ -22,9 +22,9 @@ const read = (): Sent | null => {
   }
 }
 
-export const buildMyTraining = async () => {
+export const buildMyTraining = async (withHidden = false) => {
   const [sessions, exercises, programs] = await Promise.all([db.sessions.where('status').equals('done').toArray(), db.exercises.toArray(), db.programs.toArray()])
-  return buildTraining(sessions, exercises, programs)
+  return buildTraining(sessions, exercises, programs, withHidden)
 }
 
 const fingerprint = async (x: unknown) => {
@@ -41,7 +41,7 @@ async function send() {
   if (shareTraining) {
     const data = await buildMyTraining()
     // a new or emptied phone must not wipe what friends see
-    if (!data.overview.workouts) return
+    if (!data.overview.workouts && !(await db.sessions.filter((s) => s.status === 'done' && !s.isDemo).count())) return
     const hash = await fingerprint(data)
     if (hash === sent?.hash) return
     await saveTraining(userId, data)

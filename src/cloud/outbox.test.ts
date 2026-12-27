@@ -52,6 +52,25 @@ describe('outbox', () => {
     expect(await db.sessions.get(1)).toMatchObject({ postId: id, postedAt: expect.any(Number) })
   })
 
+  it('sends the visibility only when it is not for everybody, so that an older server still works', async () => {
+    const s = new Fake()
+    const [a, b] = [await enqueuePost(draft(1, { visibility: 'all' })), await enqueuePost(draft(2, { visibility: 'followers' }))]
+    await flushOutbox(s, ME)
+    expect(s.posts.get(a)).not.toHaveProperty('visibility')
+    expect(s.posts.get(b)).toHaveProperty('visibility', 'followers')
+  })
+
+  it('a server without visibility refuses such a post, never shows it to everybody, and the rest goes on', async () => {
+    const s = new Fake()
+    const insert = s.insertPost.bind(s)
+    s.insertPost = async (p) => { if (p.visibility) throw { code: 'PGRST204', message: "Could not find the 'visibility' column" }; await insert(p) }
+    const id = await enqueuePost(draft(1, { visibility: 'followers' }))
+    await enqueuePost(draft(2))
+    expect(await flushOutbox(s, ME)).toBe(1)
+    expect((await db.outbox.get(id))?.error).toContain('social.sql')
+    expect(s.posts.has(id)).toBe(false)
+  })
+
   it('takes a post that was added while another one is being sent', async () => {
     const s = new Fake()
     let open = () => {}

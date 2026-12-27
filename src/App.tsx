@@ -11,6 +11,7 @@ import { NextIcon } from './components/icons'
 import { TabBar } from './components/TabBar'
 import { HomeScreen } from './screens/Home'
 import { WorkoutScreen } from './screens/Workout'
+import { FinishScreen } from './screens/FinishWorkout'
 import { ProgramsScreen } from './screens/Programs'
 import { ProgramEdit } from './screens/ProgramEdit'
 import { ExercisesScreen } from './screens/Exercises'
@@ -40,6 +41,7 @@ import { watchOutbox } from './cloud/publish'
 
 function Screen({ path }: { path: string }) {
   const [, a, b, c, d] = path.split('/')
+  if (a === 'workout' && b === 'save') return <FinishScreen />
   if (a === 'workout') return <WorkoutScreen />
   if (a === 'programs' && b) return <ProgramEdit id={+b} />
   if (a === 'programs') return <ProgramsScreen />

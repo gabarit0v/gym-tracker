@@ -6,8 +6,11 @@ import { plural } from '../../lib/plural'
 import { haptic } from '../../lib/motion'
 import { go } from '../../router'
 import { Card, tons } from '../ui'
-import { CommentIcon, HeartFullIcon, HeartIcon, TrophyIcon } from '../icons'
+import { CommentIcon, HeartFullIcon, HeartIcon, TrophyIcon, UserIcon } from '../icons'
+import { getCloud } from '../../cloud/cloud'
+import { isMentioned } from '../../lib/mentions'
 import { Avatar, personName } from './Avatar'
+import { MentionText } from './Mentions'
 import { RemoteImage } from './RemoteImage'
 
 /** Author line. Tapping it opens the profile. */
@@ -17,10 +20,17 @@ export function PostAuthor({ post }: { post: Post }) {
       <Avatar person={post} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-semibold">{personName(post)}</span>
-        <span className="block truncate text-sm text-muted">@{post.username} · {fmtAgo(Date.parse(post.created_at))}</span>
+        <span className="block truncate text-sm text-muted">@{post.username} · {fmtAgo(Date.parse(post.created_at))}{post.visibility === 'followers' ? ' · для подписчиков' : ''}</span>
       </span>
     </button>
   )
+}
+
+/** Somebody trained with me and said so */
+export function MentionedNote({ post }: { post: Post }) {
+  const me = getCloud().profile
+  if (!me || post.user_id === me.user_id || !isMentioned(post.notes, me.username)) return null
+  return <p className="flex w-fit items-center gap-1.5 rounded-full bg-accent/14 px-3 py-1 text-sm font-semibold text-accent"><UserIcon size={16} />Вас отметили</p>
 }
 
 export function PostNumbers({ post }: { post: Post }) {
@@ -100,13 +110,15 @@ export function PostCard({ post, me }: { post: Post; me: string }) {
   return (
     <Card className="space-y-3">
       <PostAuthor post={post} />
-      <button className="tap-soft no-press block w-full space-y-3 text-left" onClick={open}>
-        <span className="block">
-          <span className="block text-xl leading-snug font-bold tracking-tight break-words">{post.title}</span>
-          {post.notes && <span className="line-clamp-3 break-words whitespace-pre-wrap text-muted">{post.notes}</span>}
-        </span>
+      <MentionedNote post={post} />
+      <div className="tap-soft space-y-3" onClick={open}>
+        <div>
+          <button className="no-press block w-full text-left text-xl leading-snug font-bold tracking-tight break-words">{post.title}</button>
+          {/* not inside the button: names in the text are buttons themselves */}
+          {post.notes && <p className="line-clamp-3 break-words whitespace-pre-wrap text-muted"><MentionText text={post.notes} /></p>}
+        </div>
         <PostNumbers post={post} />
-      </button>
+      </div>
       <PostPhotos post={post} />
       {exercises.length > 0 && (
         <button className="tap-soft no-press block w-full space-y-1.5 rounded-2xl bg-card2 px-4 py-3 text-left" onClick={open}>

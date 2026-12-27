@@ -5,6 +5,8 @@ import { nextNav } from './lib/nav'
 const read = () => window.location.hash.replace(/^#/, '') || '/'
 
 let stack = [read()]
+/** a screen that is over (a saved workout): "back" steps over it */
+let over: string | null = null
 const scrollAt = new Map<string, number>()
 // we restore the position ourselves: the list has to be drawn first
 window.history.scrollRestoration = 'manual'
@@ -26,6 +28,7 @@ export function useRoute() {
   useEffect(() => {
     const on = () => {
       const next = read()
+      if (next === over) return window.history.back()
       scrollAt.set(stack[stack.length - 1], window.scrollY)
       const nav = nextNav(stack, next)
       stack = nav.stack
@@ -43,9 +46,17 @@ export function useRoute() {
 }
 
 export const go = (path: string) => {
+  if (path === over) over = null
   // tapping the tab you are already on scrolls to the top, like in iOS apps
   if (read() === path) window.scrollTo({ top: 0, behavior: 'smooth' })
   else window.location.hash = path
+}
+
+/** Opens a screen instead of the current one, which has done its job. "Back" will also skip `finished`. */
+export const replace = (path: string, finished: string | null = null) => {
+  over = finished
+  if (stack.length > 1) stack = stack.slice(0, -1)
+  window.location.replace('#' + path)
 }
 
 export const back = () => window.history.back()

@@ -81,6 +81,9 @@ export interface SessionExercise {
   sets: SetEntry[]
 }
 
+/** Who sees a workout: everybody who may open my profile, accepted followers, only me */
+export type Visibility = 'all' | 'followers' | 'me'
+
 export interface Session {
   id?: number
   status: 'active' | 'done'
@@ -97,6 +100,8 @@ export interface Session {
   /** id and time of the post in the feed, if this workout was published */
   postId?: string
   postedAt?: number
+  /** chosen when the workout was saved; undefined = before there was a choice, the same as 'all' */
+  visibility?: Visibility
 }
 
 /** A post that waits to be sent, with everything it needs inside */
@@ -111,6 +116,7 @@ export interface OutboxPost {
   notes: string
   summary: PostSummary
   photos: Photo[]
+  visibility?: Exclude<Visibility, 'me'>
   /** the server refused the post; it stays here until the person decides */
   error?: string
 }
@@ -181,8 +187,8 @@ export interface Settings {
   appearance: Appearance
   /** opened monthly and yearly reports, ids like "2026-11" and "2026" */
   recapSeen: string[]
-  /** after a workout: offer to publish it, or publish at once without photos */
-  publish: 'ask' | 'auto'
+  /** what is chosen at first when a workout is being saved */
+  visibility: Visibility
   /** show the whole history in the profile; undefined = not asked yet */
   shareTraining?: boolean
   /** let the AI write advice during a workout; undefined = yes, once an AI is set up */
@@ -198,5 +204,5 @@ export const DEFAULT_SETTINGS: Settings = {
   ai: { provider: 'gemini', apiKey: '', model: 'gemini-3.5-flash-lite' },
   appearance: DEFAULT_APPEARANCE,
   recapSeen: [],
-  publish: 'ask',
+  visibility: 'all',
 }

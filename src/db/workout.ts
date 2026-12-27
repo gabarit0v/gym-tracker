@@ -1,14 +1,17 @@
 import { db } from './db'
 import { getSettings } from './settings'
-import type { Exercise, ProgramExercise, Session, SessionExercise, SetEntry } from './types'
+import type { Exercise, ProgramExercise, Session, SessionExercise, SetEntry, Visibility } from './types'
+import type { Photo } from '../lib/photo'
 import { suggestNext, roundToStep, type WorkSet } from '../lib/progression'
 import { isWorking } from '../lib/stats'
 import { uid } from '../lib/id'
 import { gather } from '../lib/supersets'
 
 /** Working sets of an exercise per finished session, oldest -> newest */
-export async function exerciseWorkHistory(exerciseId: number, limit = 8): Promise<WorkSet[][]> {
-  const sessions = await db.sessions.where('status').equals('done').sortBy('startedAt')
+const doneSessions = () => db.sessions.where('status').equals('done').sortBy('startedAt')
+
+export async function exerciseWorkHistory(exerciseId: number, limit = 8, all?: Session[]): Promise<WorkSet[][]> {
+  const sessions = all ?? (await doneSessions())
   const out: WorkSet[][] = []
   for (const s of sessions) {
     const sets = s.exercises
@@ -20,7 +23,8 @@ export async function exerciseWorkHistory(exerciseId: number, limit = 8): Promis
   return out.slice(-limit)
 }
 
-export async function buildSessionExercise(ex: Exercise, pe?: Partial<ProgramExercise>): Promise<SessionExercise> {
+/** `all`: finished workouts, oldest first, when they are already read */
+export async function buildSessionExercise(ex: Exercise, pe?: Partial<ProgramExercise>, all?: Session[]): Promise<SessionExercise> {
   const settings = await getSettings()
   const cfg = {
     sets: pe?.sets ?? ex.sets,
@@ -28,7 +32,7 @@ export async function buildSessionExercise(ex: Exercise, pe?: Partial<ProgramExe
     repMax: pe?.repMax ?? ex.repMax,
     weightStep: ex.weightStep,
   }
-  const history = await exerciseWorkHistory(ex.id!)
+  const history = await exerciseWorkHistory(ex.id!, undefined, all)
   const sug = suggestNext(history, cfg)
   const last = history[history.length - 1] ?? []
   let planned: WorkSet[]
@@ -74,9 +78,11 @@ export async function startWorkout(programId?: number, dayId?: string): Promise<
       session.programName = program.name
       session.dayId = day.id
       session.dayName = day.name
-      for (const pe of day.exercises) {
-        const ex = await db.exercises.get(pe.exerciseId)
-        if (ex) session.exercises.push(await buildSessionExercise(ex, pe))
+      // the history is read once, not once per exercise: it can be years long
+      const [all, list] = await Promise.all([doneSessions(), db.exercises.bulkGet(day.exercises.map((pe) => pe.exerciseId))])
+      for (const [i, pe] of day.exercises.entries()) {
+        const ex = list[i]
+        if (ex) session.exercises.push(await buildSessionExercise(ex, pe, all))
       }
       session.exercises = gather(session.exercises)
     }
@@ -88,13 +94,53 @@ export async function saveSession(s: Session) {
   await db.sessions.put(s)
 }
 
-export async function finishWorkout(s: Session) {
+/** `finishedAt` may be earlier than now: the time stops when the save screen opens */
+export async function finishWorkout(s: Session, finishedAt = Date.now()) {
   const exercises = s.exercises
     .map((e) => ({ ...e, sets: e.sets.filter((x) => x.done) }))
     .filter((e) => e.sets.length > 0)
-  await db.sessions.put({ ...s, exercises: gather(exercises), status: 'done', finishedAt: Date.now() })
+  await db.sessions.put({ ...s, exercises: gather(exercises), status: 'done', finishedAt })
 }
 
 export async function discardWorkout(id: number) {
   await db.sessions.delete(id)
+  await db.kv.delete(FINISHING)
+}
+
+// ---------- the save screen ----------
+// What was chosen there is kept on the phone: iPhone may close the app while a photo is being taken.
+const FINISHING = 'finishing'
+export interface Finishing {
+  sessionId: number
+  finishedAt: number
+  visibility: Visibility
+  photos: Photo[]
+  /** counts as this day of the program, so that the next day is offered next time */
+  countDay: boolean
+  updateProgram: boolean
+}
+
+/** Stops the clock. Choices made earlier for the same workout stay. */
+export async function beginFinishing(sessionId: number, finishedAt = Date.now()): Promise<Finishing> {
+  const had = await getFinishing(sessionId)
+  const f: Finishing = had ? { ...had, finishedAt } : { sessionId, finishedAt, visibility: (await getSettings()).visibility, photos: [], countDay: true, updateProgram: false }
+  await db.kv.put({ key: FINISHING, value: f })
+  return f
+}
+export async function getFinishing(sessionId: number): Promise<Finishing | undefined> {
+  const f = (await db.kv.get(FINISHING))?.value as Finishing | undefined
+  return f?.sessionId === sessionId ? f : undefined
+}
+export const saveFinishing = (f: Finishing) => db.kv.put({ key: FINISHING, value: f })
+
+/** Saves the workout and, if asked, the changed day of the program: both or nothing. */
+export async function completeWorkout(s: Session, f: Finishing, day?: ProgramExercise[]) {
+  await db.transaction('rw', [db.sessions, db.programs, db.kv], async () => {
+    if (day && s.programId != null)
+      await db.programs.where('id').equals(s.programId).modify((p) => {
+        p.days = p.days.map((d) => (d.id === s.dayId ? { ...d, exercises: day } : d))
+      })
+    await finishWorkout({ ...s, visibility: f.visibility, ...(f.countDay ? {} : { dayId: undefined }) }, f.finishedAt)
+    await db.kv.delete(FINISHING)
+  })
 }

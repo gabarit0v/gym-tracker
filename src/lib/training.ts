@@ -29,9 +29,13 @@ const round = (n: number) => Math.round(n * 100) / 100
 /** A forgotten "finish" button must not turn into a 20 hour workout on the chart */
 const minutes = (s: Session) => Math.min(360, Math.max(0, Math.round(((s.finishedAt ?? s.startedAt) - s.startedAt) / 60000)))
 
-export function buildTraining(allSessions: Session[], exerciseList: Exercise[], programs: Program[]): { overview: Overview; history: History } {
+/** Not for the shared history: it is seen by everybody who may open the profile */
+export const isHidden = (s: Session) => !!s.visibility && s.visibility !== 'all'
+
+/** `withHidden` is only for looking at my own workouts on this phone */
+export function buildTraining(allSessions: Session[], exerciseList: Exercise[], programs: Program[], withHidden = false): { overview: Overview; history: History } {
   const byId = new Map(exerciseList.map((e) => [e.id!, e]))
-  const sessions = allSessions.filter((s) => s.status === 'done' && !s.isDemo).sort((a, b) => b.startedAt - a.startedAt)
+  const sessions = allSessions.filter((s) => s.status === 'done' && !s.isDemo && (withHidden || !isHidden(s))).sort((a, b) => b.startedAt - a.startedAt)
 
   const weeks = new Map<string, Overview['weeks'][number]>()
   for (const s of sessions) {

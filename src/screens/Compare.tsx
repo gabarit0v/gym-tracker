@@ -22,7 +22,7 @@ const METRIC: Record<Metric, string> = { e1rm: '1ПМ', weight: 'Вес', volume
 const show = (v: number, m: Metric) => (!v ? '—' : m === 'volume' ? tons(v) : m === 'reps' ? `${v} повт` : `${kg(v)} кг`)
 
 function useBoth(id: string) {
-  const mine = useLiveQuery(async () => (await buildMyTraining()).history, [])
+  const mine = useLiveQuery(async () => (await buildMyTraining(true)).history, [])
   const theirs = useRemote(`training:${id}:history`, () => getHistory(id))
   const person = useRemote(`person:head:${id}`, () => getProfile(id))
   return { mine, theirs, person: person.data }

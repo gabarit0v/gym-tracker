@@ -1,10 +1,9 @@
 import { db } from '../db/db'
-import { getSettings } from '../db/settings'
-import type { Session } from '../db/types'
+import type { Session, Visibility } from '../db/types'
 import type { Photo } from '../lib/photo'
 import { buildSummary } from '../lib/postSummary'
 import { DAY } from '../lib/dates'
-import { currentUserId, getCloud } from './cloud'
+import { currentUserId } from './cloud'
 import { cloudEnabled } from './config'
 import { enqueuePost, flushOutbox } from './outbox'
 import { forget } from './remoteData'
@@ -14,7 +13,7 @@ import { POST_RETENTION_DAYS, postServer } from './social'
 export const isPublished = (s: Session, now = Date.now()) => !!s.postId && now - (s.postedAt ?? 0) < POST_RETENTION_DAYS * DAY
 
 /** Saves a post to the queue and starts sending. Resolves as soon as it is saved, the network is not awaited. */
-export async function publishSession(session: Session, post: { title: string; notes: string; photos: Photo[] }) {
+export async function publishSession(session: Session, post: { title: string; notes: string; photos: Photo[]; visibility: Exclude<Visibility, 'me'> }) {
   const userId = await currentUserId()
   if (!userId) throw new Error('Сначала войдите в аккаунт')
   const [exercises, history] = await Promise.all([db.exercises.toArray(), db.sessions.where('status').equals('done').toArray()])
@@ -27,16 +26,9 @@ export async function publishSession(session: Session, post: { title: string; no
     notes: post.notes.trim().slice(0, 1000),
     summary: buildSummary(session, new Map(exercises.map((e) => [e.id!, e])), history),
     photos: post.photos,
+    visibility: post.visibility,
   })
   void sendOutbox()
-}
-
-/** Setting "publish at once": without photos, and the personal note is left out because nobody has reread it. */
-export async function autoPublish(sessionId: number) {
-  const { publish } = await getSettings()
-  if (!cloudEnabled || publish !== 'auto' || !getCloud().profile) return
-  const s = await db.sessions.get(sessionId)
-  if (s?.status === 'done' && s.exercises.length) await publishSession(s, { title: s.dayName ?? '', notes: '', photos: [] })
 }
 
 /** Sends what waits in the queue. Quiet: being offline is normal in a gym. */

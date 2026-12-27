@@ -52,7 +52,7 @@ export function HomeScreen() {
         {active ? (
           <Card className="hero p-5">
             <p className="flex items-center gap-2 text-sm font-medium text-muted"><span className="h-2 w-2 rounded-full bg-accent" />Тренировка начата</p>
-            <p className="mt-1 mb-4 text-3xl font-bold tracking-tight">{active.dayName ?? 'Свободная тренировка'}</p>
+            <p className="mt-1 mb-4 text-3xl font-bold tracking-tight">{active.dayName || 'Свободная тренировка'}</p>
             <Button variant="primary" className="flex min-h-14 w-full items-center justify-center gap-2 text-lg" onClick={() => go('/workout')}><PlayIcon size={20} />Продолжить</Button>
           </Card>
         ) : (

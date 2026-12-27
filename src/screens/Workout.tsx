@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/db'
 import { useSettings } from '../db/settings'
-import { buildSessionExercise, discardWorkout, finishWorkout, getActiveSession, saveSession } from '../db/workout'
+import { beginFinishing, buildSessionExercise, discardWorkout, getActiveSession, saveSession } from '../db/workout'
 import type { Exercise, Session, SessionExercise, SetEntry, SetType } from '../db/types'
 import { MUSCLE_LABELS } from '../db/types'
 import { Button, Card, Empty, Field, Header, IconButton, NumField, Page, Rolling, Sheet, Skeleton, Toggle, areaCls, inputCls, kg, tons } from '../components/ui'
@@ -20,16 +20,14 @@ import { ReorderSheet } from '../components/ReorderSheet'
 import { SetBar, SetPill, blockClass } from '../components/superset'
 import { roundToStep } from '../lib/progression'
 import { fromInputValue, toInputValue } from '../lib/datetime'
-import { autoPublish } from '../cloud/publish'
-import { sendTraining } from '../cloud/training'
-import { backupSoon } from '../cloud/backup'
 import { go } from '../router'
 
 const TYPE_LABEL: Record<SetType, string> = { normal: '', warmup: 'Р', drop: 'Д' }
 const NEXT_TYPE: Record<SetType, SetType> = { normal: 'warmup', warmup: 'drop', drop: 'normal' }
 const SET_GRID = 'grid grid-cols-[2.25rem_1.3fr_1fr_3rem_3.5rem] items-center gap-1.5'
 
-function useElapsed(from: number) {
+/** Its own component: only these digits are drawn again every second, not the whole workout */
+function Elapsed({ from }: { from: number }) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000)
@@ -38,7 +36,7 @@ function useElapsed(from: number) {
   const s = Math.max(0, Math.floor((now - from) / 1000))
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
-  return `${h ? h + ':' : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`
+  return <>{`${h ? h + ':' : ''}${String(m).padStart(h ? 2 : 1, '0')}:${String(s % 60).padStart(2, '0')}`}</>
 }
 
 export function WorkoutScreen() {
@@ -72,22 +70,24 @@ export function WorkoutScreen() {
         </Page>
       </>
     )
-  return <ActiveWorkout session={session} setSession={setSession as (f: (s: Session) => Session) => void} />
+  return (
+    <ActiveWorkout
+      session={session}
+      setSession={(f) => setSession((s) => (s && loaded.current ? f(s) : s))}
+      onDiscard={() => (loaded.current = false)} // nothing may be written after that
+    />
+  )
 }
 
-function ActiveWorkout({ session, setSession }: { session: Session; setSession: (f: (s: Session) => Session) => void }) {
+function ActiveWorkout({ session, setSession, onDiscard }: { session: Session; setSession: (f: (s: Session) => Session) => void; onDiscard: () => void }) {
   const settings = useSettings()
   const exercises = useLiveQuery(async () => new Map((await db.exercises.toArray()).map((e) => [e.id!, e])), [])
-  const elapsed = useElapsed(session.startedAt)
   const [picker, setPicker] = useState(false)
   const [menu, setMenu] = useState(false)
   // the menu of one exercise and what opens from it
   const [act, setAct] = useState<{ kind: 'menu' | 'superset' | 'replace' | 'order'; uid: string } | null>(null)
-  const closing = useRef(false)
   const [plates, setPlates] = useState<number | null>(null)
-  useAiTips(session, (f) => {
-    if (!closing.current) setSession(f)
-  })
+  useAiTips(session, setSession)
   const timerOn = settings.restTimerEnabled && !session.timerOff
 
   const updateEx = (uid: string, f: (e: SessionExercise) => SessionExercise) =>
@@ -145,23 +145,30 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   const finish = async () => {
     const doneSets = session.exercises.reduce((a, e) => a + e.sets.filter((s) => s.done).length, 0)
     if (!doneSets && !(await confirmDialog('Завершить тренировку?', { text: 'Выполненных подходов нет.', ok: 'Завершить' }))) return
-    closing.current = true
     stopTimer()
-    await finishWorkout(session)
-    // must never get in the way of a finished workout
-    void autoPublish(session.id!).catch(() => undefined)
-    void sendTraining().catch(() => undefined)
-    void backupSoon().catch(() => undefined)
-    go(`/history/${session.id}`)
+    await beginFinishing(session.id!)
+    go('/workout/save') // the workout stays active until it is saved there, "back" returns to it
   }
 
   const discard = async () => {
     if (!(await confirmDialog('Удалить тренировку?', { text: 'Она не сохранится в истории.', ok: 'Удалить', danger: true }))) return
-    closing.current = true
+    onDiscard()
     stopTimer()
     await discardWorkout(session.id!)
     go('/')
   }
+
+  // the cards get functions that never change but always call the latest ones
+  const latest = useRef({ updateSet, toggleDone, addSet, updateEx })
+  latest.current = { updateSet, toggleDone, addSet, updateEx }
+  const [on] = useState<CardActions>(() => ({
+    set: (uid, i, patch) => latest.current.updateSet(uid, i, patch),
+    done: (ex, i) => latest.current.toggleDone(ex, i),
+    add: (ex, type) => latest.current.addSet(ex, type),
+    removeLast: (uid) => latest.current.updateEx(uid, (e) => ({ ...e, sets: e.sets.slice(0, -1) })),
+    menu: (uid) => setAct({ kind: 'menu', uid }),
+    plates: setPlates,
+  }))
 
   const allSets = session.exercises.flatMap((e) => e.sets)
   const target = act && session.exercises.find((e) => e.uid === act.uid)
@@ -170,7 +177,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   if (!exercises)
     return (
       <>
-        <Header title={session.dayName ?? 'Тренировка'} />
+        <Header title={session.dayName || 'Тренировка'} />
         <Page><Skeleton heights={[96, 320, 320]} /></Page>
       </>
     )
@@ -178,12 +185,12 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
   return (
     <>
       <Header
-        title={session.dayName ?? 'Тренировка'}
+        title={session.dayName || 'Тренировка'}
         right={
           <>
             <span className="flex h-9 items-center gap-2 rounded-full bg-card px-3 font-semibold tabular-nums">
               <span className="h-2 w-2 rounded-full bg-accent" />
-              {elapsed}
+              <Elapsed from={session.startedAt} />
             </span>
             <IconButton label="Меню" onClick={() => setMenu(true)}><MoreIcon /></IconButton>
           </>
@@ -206,77 +213,9 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
           </div>
         </Card>
 
-        {session.exercises.map((ex, exIdx) => {
-          const info = exercises.get(ex.exerciseId)
-          const place = placeInSet(session.exercises, exIdx)
-          return (
-            <Card key={ex.uid} flip={ex.uid} className={blockClass(place)}>
-              <SetBar place={place} />
-              <div className="mb-2 flex items-start gap-1">
-                <div className="min-w-0 flex-1">
-                  {place && <div className="mb-1.5"><SetPill place={place} long={place.first} /></div>}
-                  <button className="text-left text-xl leading-snug font-bold tracking-tight" onClick={() => info && go(`/stats/exercise/${info.id}`)}>
-                    {info?.name ?? 'Упражнение удалено'}
-                  </button>
-                </div>
-                {info?.equipment === 'barbell' && (
-                  <button className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-card2 px-3 text-sm font-semibold" onClick={() => setPlates(ex.sets.find((s) => !s.done)?.weight ?? ex.sets[0]?.weight ?? 60)}>
-                    <PlateIcon size={18} /> Блины
-                  </button>
-                )}
-                <IconButton label="Действия с упражнением" className="-mr-1 text-muted" onClick={() => setAct({ kind: 'menu', uid: ex.uid })}><MoreIcon /></IconButton>
-              </div>
-              <p className="-mt-2 mb-3 text-sm text-muted">
-                {info ? `${MUSCLE_LABELS[info.muscle]} · ` : ''}{ex.repMin}–{ex.repMax} повт · отдых {ex.restSec}с
-              </p>
-              {info?.notes && (
-                <p className="mb-2 flex gap-2 rounded-2xl bg-warn/12 px-3 py-2 text-sm text-warn"><NoteIcon size={18} className="mt-px shrink-0" />{info.notes}</p>
-              )}
-              <AdviceNote hint={ex.hint} tip={ex.tip} />
-
-              <div className={`${SET_GRID} text-center text-xs font-medium text-muted`}>
-                <span>№</span>
-                <span>кг</span>
-                <span>повт</span>
-                <span>RPE</span>
-                <span />
-              </div>
-              {ex.sets.map((st, i) => {
-                const prev = ex.prev?.[i]
-                const workIdx = ex.sets.slice(0, i + 1).filter((x) => x.type === 'normal').length
-                const flat = st.done ? 'bg-transparent!' : ''
-                return (
-                  <div key={i} className={`rise relative mt-1 -mx-1.5 px-1.5 py-1 ${SET_GRID}`}>
-                    <span className={`t-spring absolute inset-0 origin-right rounded-2xl bg-ok/12 ${st.done ? '' : 'scale-x-50 opacity-0'}`} />
-                    <button
-                      className={`relative h-12 rounded-xl text-base font-bold ${st.type === 'warmup' ? 'bg-warn/12 text-warn' : st.type === 'drop' ? 'bg-drop/12 text-drop' : 'text-muted'}`}
-                      onClick={() => updateSet(ex.uid, i, { type: NEXT_TYPE[st.type] })}
-                      title="Тип подхода: обычный / разминка / дроп"
-                    >
-                      {TYPE_LABEL[st.type] || workIdx}
-                    </button>
-                    <NumField big value={st.weight} onChange={(v) => updateSet(ex.uid, i, { weight: v ?? 0 })} placeholder={prev ? kg(prev.weight) : '0'} className={`relative ${flat}`} />
-                    <NumField big value={st.reps} step="int" onChange={(v) => updateSet(ex.uid, i, { reps: v ?? 0 })} placeholder={prev ? String(prev.reps) : '0'} className={`relative ${flat}`} />
-                    <NumField value={st.rpe ?? null} allowEmpty onChange={(v) => updateSet(ex.uid, i, { rpe: v })} placeholder="—" className={`relative text-muted ${flat}`} />
-                    <SetCheck done={st.done} onClick={() => toggleDone(ex, i)} />
-                  </div>
-                )
-              })}
-              {!!ex.prev?.length && (
-                <p className="mt-2 text-sm text-muted">Прошлый раз: {ex.prev.map((p) => `${kg(p.weight)}×${p.reps}`).join(', ')}</p>
-              )}
-              <div className="mt-3 flex gap-2">
-                <Button className="flex-1 !px-2 whitespace-nowrap" onClick={() => addSet(ex)}>+ Подход</Button>
-                <Button className="flex-1 !px-2 whitespace-nowrap" onClick={() => addSet(ex, 'drop')}>+ Дроп</Button>
-                {ex.sets.length > 0 && (
-                  <IconButton label="Удалить последний подход" className="h-12 w-12 text-muted" onClick={() => updateEx(ex.uid, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}>
-                    <MinusIcon />
-                  </IconButton>
-                )}
-              </div>
-            </Card>
-          )
-        })}
+        {session.exercises.map((ex, i) => (
+          <ExerciseCard key={ex.uid} ex={ex} info={exercises.get(ex.exerciseId)} place={placeInSet(session.exercises, i)} on={on} />
+        ))}
 
         {!session.exercises.length && (
           <Empty icon={<DumbbellIcon size={30} />} title="Пока без упражнений">Добавьте первое упражнение. Вес с прошлой тренировки подставится автоматически.</Empty>
@@ -284,7 +223,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
         <Button variant={session.exercises.length ? 'secondary' : 'primary'} className="w-full" onClick={() => setPicker(true)}>+ Добавить упражнение</Button>
         <textarea
           className={`${areaCls} bg-card! shadow-soft`}
-          placeholder="Заметка к тренировке"
+          placeholder="Описание тренировки"
           value={session.notes}
           onChange={(e) => {
             const notes = e.target.value
@@ -307,7 +246,7 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
               { icon: <TrashIcon />, label: 'Удалить упражнение', danger: true, onClick: () => { setAct(null); void remove(target.uid) } },
             ]}
           />
-          <p className="px-1 text-sm text-muted">Изменения относятся только к этой тренировке, программа останется прежней.</p>
+          <p className="px-1 text-sm text-muted">Изменения относятся к этой тренировке. Перенести их в программу можно при сохранении.</p>
         </Sheet>
       )}
       {target && act.kind === 'superset' && (
@@ -356,6 +295,86 @@ function ActiveWorkout({ session, setSession }: { session: Session; setSession: 
     </>
   )
 }
+
+interface CardActions {
+  set: (uid: string, i: number, patch: Partial<SetEntry>) => void
+  done: (ex: SessionExercise, i: number) => void
+  add: (ex: SessionExercise, type?: SetType) => void
+  removeLast: (uid: string) => void
+  menu: (uid: string) => void
+  plates: (weight: number) => void
+}
+
+/** Drawn again only when this very exercise changes: typing a weight must not redraw the whole workout */
+const ExerciseCard = memo(function ExerciseCard({ ex, info, place, on }: { ex: SessionExercise; info?: Exercise; place: ReturnType<typeof placeInSet>; on: CardActions }) {
+  return (
+    <Card flip={ex.uid} className={blockClass(place)}>
+      <SetBar place={place} />
+      <div className="mb-2 flex items-start gap-1">
+        <div className="min-w-0 flex-1">
+          {place && <div className="mb-1.5"><SetPill place={place} long={place.first} /></div>}
+          <button className="text-left text-xl leading-snug font-bold tracking-tight" onClick={() => info && go(`/stats/exercise/${info.id}`)}>
+            {info?.name ?? 'Упражнение удалено'}
+          </button>
+        </div>
+        {info?.equipment === 'barbell' && (
+          <button className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-card2 px-3 text-sm font-semibold" onClick={() => on.plates(ex.sets.find((s) => !s.done)?.weight ?? ex.sets[0]?.weight ?? 60)}>
+            <PlateIcon size={18} /> Блины
+          </button>
+        )}
+        <IconButton label="Действия с упражнением" className="-mr-1 text-muted" onClick={() => on.menu(ex.uid)}><MoreIcon /></IconButton>
+      </div>
+      <p className="-mt-2 mb-3 text-sm text-muted">
+        {info ? `${MUSCLE_LABELS[info.muscle]} · ` : ''}{ex.repMin}–{ex.repMax} повт · отдых {ex.restSec}с
+      </p>
+      {info?.notes && (
+        <p className="mb-2 flex gap-2 rounded-2xl bg-warn/12 px-3 py-2 text-sm text-warn"><NoteIcon size={18} className="mt-px shrink-0" />{info.notes}</p>
+      )}
+      <AdviceNote hint={ex.hint} tip={ex.tip} />
+
+      <div className={`${SET_GRID} text-center text-xs font-medium text-muted`}>
+        <span>№</span>
+        <span>кг</span>
+        <span>повт</span>
+        <span>RPE</span>
+        <span />
+      </div>
+      {ex.sets.map((st, i) => {
+        const prev = ex.prev?.[i]
+        const workIdx = ex.sets.slice(0, i + 1).filter((x) => x.type === 'normal').length
+        const flat = st.done ? 'bg-transparent!' : ''
+        return (
+          <div key={i} className={`rise relative mt-1 -mx-1.5 px-1.5 py-1 ${SET_GRID}`}>
+            <span className={`t-spring absolute inset-0 origin-right rounded-2xl bg-ok/12 ${st.done ? '' : 'scale-x-50 opacity-0'}`} />
+            <button
+              className={`relative h-12 rounded-xl text-base font-bold ${st.type === 'warmup' ? 'bg-warn/12 text-warn' : st.type === 'drop' ? 'bg-drop/12 text-drop' : 'text-muted'}`}
+              onClick={() => on.set(ex.uid, i, { type: NEXT_TYPE[st.type] })}
+              title="Тип подхода: обычный / разминка / дроп"
+            >
+              {TYPE_LABEL[st.type] || workIdx}
+            </button>
+            <NumField big value={st.weight} onChange={(v) => on.set(ex.uid, i, { weight: v ?? 0 })} placeholder={prev ? kg(prev.weight) : '0'} className={`relative ${flat}`} />
+            <NumField big value={st.reps} step="int" onChange={(v) => on.set(ex.uid, i, { reps: v ?? 0 })} placeholder={prev ? String(prev.reps) : '0'} className={`relative ${flat}`} />
+            <NumField value={st.rpe ?? null} allowEmpty onChange={(v) => on.set(ex.uid, i, { rpe: v })} placeholder="—" className={`relative text-muted ${flat}`} />
+            <SetCheck done={st.done} onClick={() => on.done(ex, i)} />
+          </div>
+        )
+      })}
+      {!!ex.prev?.length && (
+        <p className="mt-2 text-sm text-muted">Прошлый раз: {ex.prev.map((p) => `${kg(p.weight)}×${p.reps}`).join(', ')}</p>
+      )}
+      <div className="mt-3 flex gap-2">
+        <Button className="flex-1 !px-2 whitespace-nowrap" onClick={() => on.add(ex)}>+ Подход</Button>
+        <Button className="flex-1 !px-2 whitespace-nowrap" onClick={() => on.add(ex, 'drop')}>+ Дроп</Button>
+        {ex.sets.length > 0 && (
+          <IconButton label="Удалить последний подход" className="h-12 w-12 text-muted" onClick={() => on.removeLast(ex.uid)}>
+            <MinusIcon />
+          </IconButton>
+        )}
+      </div>
+    </Card>
+  )
+}, (a, b) => a.ex === b.ex && a.info === b.info && a.on === b.on && JSON.stringify(a.place) === JSON.stringify(b.place))
 
 /** Big check button: the green fill pops, the tick draws itself, a soft ring flies out. */
 function SetCheck({ done, onClick }: { done: boolean; onClick: () => void }) {
