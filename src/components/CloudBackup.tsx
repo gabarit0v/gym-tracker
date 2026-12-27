@@ -54,7 +54,7 @@ function PasswordForm({ fresh, onSubmit }: { fresh: boolean; onSubmit: (p: strin
     }
   }
   return (
-    <form className="space-y-3" onSubmit={submit}>
+    <form noValidate className="space-y-3" onSubmit={submit}>
       {fresh ? (
         <div className="space-y-1 rounded-2xl bg-card2 p-3 text-sm ring-1 ring-danger/60">
           <p className="font-bold">Забытый пароль бэкапа восстановить нельзя.</p>
@@ -74,7 +74,7 @@ function PasswordForm({ fresh, onSubmit }: { fresh: boolean; onSubmit: (p: strin
 /** Restoring asks for a clear yes with both numbers, and for the password when it is needed */
 function useRestore(askPassword: ReturnType<typeof usePasswordSheet>['askPassword'], onDone?: () => void) {
   return async (c: CopyInfo) => {
-    const mine = await db.sessions.where('status').equals('done').count()
+    const mine = await db.sessions.where('status').equals('done').filter((x) => !x.isDemo).count()
     const active = await db.sessions.where('status').equals('active').count()
     const text = `Копия от ${when(c.updated_at)}: ${count(c.workouts)}. На этом телефоне сейчас: ${count(mine)}. Все данные на телефоне будут ЗАМЕНЕНЫ${active ? ', и начатая тренировка тоже' : ''}.`
     if (!(await confirmDialog('Восстановить из облака?', { text, ok: 'Заменить', danger: true }))) return
@@ -117,7 +117,7 @@ export function CloudBackupBlock() {
       <Card className="space-y-3">
         <Toggle label="Сохранять автоматически" checked={on} onChange={(v) => !busy && act(async () => (v ? settle(await turnOn()) : turnOff()))} />
         <p className="text-sm text-muted">
-          {on ? 'Копия уходит после каждой тренировки. Хранятся 3 последние, по одной за день. Фото и ключ ИИ в неё не входят.' : 'Если телефон потеряется, тренировки, программы и замеры можно будет вернуть. Видишь копию только ты.'}
+          {on ? 'Копия уходит после каждой тренировки. Хранятся 3 последние, по одной за день. Фото и ключ ИИ в неё не входят.' : 'Если телефон потеряется, тренировки, программы и замеры можно будет вернуть. Другие участники копию не видят.'}
         </p>
         {on && <Status s={s!} busy={busy} />}
         {s?.problem?.kind === 'locked' && <Button variant="primary" className="w-full" disabled={busy} onClick={unlock}>Ввести пароль бэкапа</Button>}
@@ -198,13 +198,13 @@ function Copies({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** Home screen: one question, asked once, or a problem that needs the person. Usually nothing. */
-export function HomeBackup({ workouts }: { workouts: number }) {
+/** Home screen: one question, asked once, or a problem that needs the person. Otherwise its content: the reminder to download a file. */
+export function HomeBackup({ workouts, children }: { workouts: number; children: ReactNode }) {
   const s = useBackupState()
   const signedIn = accessOf(useCloud()) === 'in'
-  if (!signedIn || s === undefined) return null
-  if (s === null) return <Offer workouts={workouts} />
-  if (!s.on || !s.problem || (s.problem.kind === 'failed' && isFresh(s))) return null
+  if (!signedIn || s === undefined) return children
+  if (s === null) return <Offer workouts={workouts}>{children}</Offer>
+  if (!s.on || !s.problem || (s.problem.kind === 'failed' && isFresh(s))) return children
   return (
     <Note title="Копия в облаке не сохраняется" text={`${s.problem.text}.`}>
       <Button className="w-full" onClick={() => go('/settings')}>В настройки</Button>
@@ -212,14 +212,14 @@ export function HomeBackup({ workouts }: { workouts: number }) {
   )
 }
 
-function Offer({ workouts }: { workouts: number }) {
+function Offer({ workouts, children }: { workouts: number; children: ReactNode }) {
   // the question makes sense only when the server can keep copies: otherwise this fails and nothing is shown
   const copies = useRemote('backups', myCopies)
   const [busy, setBusy] = useState(false)
   const { sheet, askPassword } = usePasswordSheet()
   const restore = useRestore(askPassword)
   const saved = copies.data?.[0]
-  if (!copies.data || copies.error || (!workouts && !saved?.workouts)) return sheet
+  if (!copies.data || copies.error || (!workouts && !saved?.workouts)) return children
   const lost = !!saved && workouts < saved.workouts
   const start = async () => {
     setBusy(true)
@@ -237,7 +237,7 @@ function Offer({ workouts }: { workouts: number }) {
     <>
       <Note
         title={lost ? 'В облаке есть копия' : 'Хранить копию в облаке?'}
-        text={lost ? `От ${when(saved.updated_at)}, ${count(saved.workouts)}. Можно вернуть всё на этот телефон.` : 'Если телефон потеряется, тренировки вернутся на новый. Копию видишь только ты, её можно закрыть паролем в настройках.'}
+        text={lost ? `От ${when(saved.updated_at)}, ${count(saved.workouts)}. Можно вернуть всё на этот телефон.` : 'Если телефон потеряется, тренировки вернутся на новый. Другие участники копию не видят, а в настройках её можно закрыть паролем.'}
       >
         <div className="flex gap-2">
           <Button variant="primary" className="flex-1" disabled={busy} onClick={() => (lost ? void restore(saved) : void start())}>{busy ? 'Сохраняю…' : lost ? 'Восстановить' : 'Включить'}</Button>

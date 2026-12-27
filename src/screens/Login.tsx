@@ -89,7 +89,7 @@ function SignInForm() {
   }
   return (
     <Card>
-      <form className="space-y-3" onSubmit={submit}>
+      <form noValidate className="space-y-3" onSubmit={submit}>
         <Field label="Почта"><EmailInput value={email} onChange={setEmail} /></Field>
         <Field label="Пароль"><PasswordInput value={password} onChange={setPassword} /></Field>
         <Problem text={error} />
@@ -137,7 +137,7 @@ function RegisterForm() {
 
   return (
     <Card>
-      <form className="space-y-3" onSubmit={submit}>
+      <form noValidate className="space-y-3" onSubmit={submit}>
         {step === 1 ? (
           <>
             <Field label="Почта"><EmailInput value={email} onChange={setEmail} /></Field>

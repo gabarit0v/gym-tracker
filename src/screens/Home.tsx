@@ -78,18 +78,18 @@ export function HomeScreen() {
           </Card>
         )}
 
+        <HomeBackup workouts={done.filter((s) => !s.isDemo).length}>
+          {needBackup && (
+            <Card className="ring-1 ring-warn/50">
+              <p className="mb-3 text-sm">
+                {settings.lastBackupAt ? `Последний бэкап ${fmtDate(settings.lastBackupAt)}.` : 'Бэкапа ещё не было.'} Данные живут только на этом телефоне, сохрани копию.
+              </p>
+              <Button className="w-full" onClick={exportJSON}>Скачать бэкап</Button>
+            </Card>
+          )}
+        </HomeBackup>
         <FreshRecap sessions={done} />
         {done.length > 0 && <WeekCard sessions={done} />}
-
-        <HomeBackup workouts={done.filter((s) => !s.isDemo).length} />
-        {needBackup && (
-          <Card className="ring-1 ring-warn/50">
-            <p className="mb-3 text-sm">
-              {settings.lastBackupAt ? `Последний бэкап ${fmtDate(settings.lastBackupAt)}.` : 'Бэкапа ещё не было.'} Данные живут только на этом телефоне, сохрани копию.
-            </p>
-            <Button className="w-full" onClick={exportJSON}>Скачать бэкап</Button>
-          </Card>
-        )}
 
         {hasDemo && (
           <Card>
